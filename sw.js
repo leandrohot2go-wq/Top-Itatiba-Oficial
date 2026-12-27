@@ -1,7 +1,10 @@
-// Rádio Top Itatiba — Service Worker v2
+// Rádio Top Itatiba — Service Worker v3
 // v2: HTML sempre da rede (sem cache velho no celular), cache só de
 // arquivos do próprio site, e nunca intercepta streaming/APIs externas.
-const cacheName = 'top-itatiba-v2';
+// v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
+// força reload (sem clients.claim); ele assume na próxima abertura
+// natural do app, pra não "abrir de novo" na cara do ouvinte.
+const cacheName = 'top-itatiba-v3';
 
 const staticAssets = [
   './top1.jpg',
@@ -21,7 +24,8 @@ self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k !== cacheName).map(k => caches.delete(k))))
-      .then(() => self.clients.claim())
+      // Sem clients.claim(): quem já está ouvindo continua na versão
+      // atual até fechar/abrir o app por conta própria.
   );
 });
 

@@ -7,6 +7,15 @@
     <link rel="icon" type="image/jpeg" href="logo.png">
     <title>Rádio Top Itatiba FM - 91.5</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js"></script>
+    <script>
+        // Sessão persistida: se o ouvinte já entrou (e não saiu pelo botão
+        // Sair), marca o <html> antes da renderização pra splash não piscar
+        // quando o Android mata a página em segundo plano e recarrega o PWA.
+        try {
+            var __sessaoTop = JSON.parse(localStorage.getItem('top-itatiba-sessao-v1') || 'null');
+            if (__sessaoTop && __sessaoTop.entrou) document.documentElement.classList.add('sessao-restaurada');
+        } catch (e) {}
+    </script>
 
     <style>
         :root { --azul-escuro: #0a0e27; --magenta: #b01a7a; --roxo-neon: #aa00ff; --dourado: #f3b644; --fundo-neon: #050816; --verde-whatsapp: #00ff55; --vermelho-no-ar: #ff0000; }
@@ -169,6 +178,9 @@
         @keyframes pulse-beat { 0% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } 50% { transform: scale(1.08); box-shadow: 0 0 60px var(--roxo-neon); } 100% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } }
         .btn-entrar-top { position: relative; background: var(--magenta); color: white; padding: 18px 60px; border-radius: 50px; font-size: 20px; font-weight: 900; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 0 30px var(--magenta); text-transform: uppercase; overflow: hidden; letter-spacing: 2px; transition: 0.3s; }
         .btn-entrar-top:hover { transform: scale(1.1); box-shadow: 0 0 60px var(--magenta), 0 0 20px var(--roxo-neon); }
+        /* Voltando do segundo plano com sessão salva: direto no player */
+        html.sessao-restaurada #splash-screen { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+        html.sessao-restaurada #reactionMenu { display: block !important; }
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.95); backdrop-filter: blur(15px); z-index: 50000; justify-content: center; align-items: center; }
         .modal-content { background: #0a0e27; border: 2px solid var(--magenta); border-radius: 20px; width: 90%; max-width: 450px; margin: 0 auto; position: relative; box-shadow: 0 0 40px var(--magenta); animation: modalIn 0.4s ease-out; padding-bottom: 20px; display: flex; flex-direction: column; overflow: hidden; max-height: 90vh; }
         @keyframes modalIn { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
@@ -470,6 +482,50 @@
         let historicoMusicas = [];
         let dentroDoSite = false;
         let siteJaInicializado = false;
+        let querTocando = false;      // intenção do ouvinte (sobrevive a autoplay bloqueado)
+        let volumeDesejado = 0.3;
+
+        // ===== SESSÃO PERSISTIDA (não "abrir de novo" ao voltar do 2º plano) =====
+        // O Android pode matar a página do PWA em segundo plano; ao voltar,
+        // ela recarrega do zero. Sem isto, caía na splash ENTRAR AGORA.
+        // Salvamos entrou/tocando/volume/rolagem e restauramos direto no
+        // player. Só o botão Sair limpa a sessão.
+        const SESSAO_KEY = 'top-itatiba-sessao-v1';
+        function lerSessao() {
+            try { return JSON.parse(localStorage.getItem(SESSAO_KEY) || 'null'); }
+            catch (e) { return null; }
+        }
+        function salvarSessao(rolagemForcada) {
+            if (!dentroDoSite) return;
+            try {
+                localStorage.setItem(SESSAO_KEY, JSON.stringify({
+                    entrou: true,
+                    tocando: querTocando,
+                    volume: volumeDesejado,
+                    rolagem: (typeof rolagemForcada === 'number') ? rolagemForcada : Math.round(window.scrollY || 0),
+                    atualizadoEm: Date.now()
+                }));
+            } catch (e) {}
+        }
+        function limparSessao() {
+            try { localStorage.removeItem(SESSAO_KEY); } catch (e) {}
+            document.documentElement.classList.remove('sessao-restaurada');
+        }
+        // Salva ao ir pra segundo plano/fechar — nunca reinicializa ao voltar.
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden') salvarSessao();
+            else if (dentroDoSite) atualizarMetadados(); // só refresca música/ouvintes
+        });
+        window.addEventListener('pagehide', salvarSessao);
+        window.addEventListener('pageshow', (e) => {
+            // bfcache: página intacta, só atualiza os metadados.
+            if (e.persisted && dentroDoSite) atualizarMetadados();
+        });
+        let salvarRolagemTimer = null;
+        window.addEventListener('scroll', () => {
+            if (!dentroDoSite || salvarRolagemTimer) return;
+            salvarRolagemTimer = setTimeout(() => { salvarRolagemTimer = null; salvarSessao(); }, 400);
+        }, { passive: true });
         let metadadosInterval = null;
         let programacaoInterval = null;
 
@@ -514,17 +570,32 @@
             const iconPause = document.getElementById('icon-pause');
 
             if(isPlaying) {
-                audio.pause(); audio.currentTime = 0; 
+                audio.pause(); audio.currentTime = 0;
                 iconPlay.style.display = 'block'; iconPause.style.display = 'none';
                 btn.classList.remove('playing-pulse');
                 isPlaying = false;
+                querTocando = false;
+                salvarSessao();
                 document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
             } else {
-                audio.load(); audio.play();
+                querTocando = true;
+                salvarSessao();
+                clearInterval(fadeInterval);
+                audio.volume = volumeDesejado;
+                audio.load();
+                const promessa = audio.play();
                 iconPlay.style.display = 'none'; iconPause.style.display = 'block';
                 btn.classList.add('playing-pulse');
                 isPlaying = true;
                 document.querySelectorAll('.bar').forEach(b => b.style.animation = 'equalizer 1s infinite ease-in-out');
+                if (promessa && promessa.catch) promessa.catch(() => {
+                    // Falhou (rede/autoplay): volta o botão pra play, pronto
+                    // pra um toque — sem sair do player nem perder a intenção.
+                    isPlaying = false;
+                    iconPlay.style.display = 'block'; iconPause.style.display = 'none';
+                    btn.classList.remove('playing-pulse');
+                    document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
+                });
             }
         }
 
@@ -537,13 +608,29 @@
                 document.getElementById('icon-play').style.display = 'none';
                 document.getElementById('icon-pause').style.display = 'block';
                 btn.classList.add('playing-pulse');
+                document.querySelectorAll('.bar').forEach(b => b.style.animation = 'equalizer 1s infinite ease-in-out');
+                clearInterval(fadeInterval);
                 let vol = 0;
-                fadeInterval = setInterval(() => { if (vol < 0.3) { vol += 0.01; audio.volume = vol; } else { clearInterval(fadeInterval); } }, 50);
+                fadeInterval = setInterval(() => { if (vol < volumeDesejado) { vol = Math.min(volumeDesejado, vol + 0.01); audio.volume = vol; } else { clearInterval(fadeInterval); } }, 50);
                 startSimulatedVisualizer();
-            }).catch(e => { console.log("Autoplay bloqueado."); });
+            }).catch(e => {
+                // Autoplay com som bloqueado (comum ao restaurar): fica no
+                // player com o botão de play pronto pra um toque.
+                console.log("Autoplay bloqueado.");
+                isPlaying = false;
+                audio.volume = volumeDesejado;
+                document.getElementById('icon-play').style.display = 'block';
+                document.getElementById('icon-pause').style.display = 'none';
+                document.getElementById('btn-player').classList.remove('playing-pulse');
+            });
         }
 
-        function changeVolume(val) { audio.volume = val; clearInterval(fadeInterval); }
+        function changeVolume(val) {
+            volumeDesejado = Math.min(1, Math.max(0, parseFloat(val) || 0));
+            audio.volume = volumeDesejado;
+            clearInterval(fadeInterval);
+            salvarSessao();
+        }
 
         function abrirModal(acao, titulo) {
             const modal = document.getElementById('modal-container');
@@ -1267,14 +1354,20 @@
             draw();
         }
 
-        function iniciarSite() {
+        function iniciarSite(opcoes) {
+            opcoes = opcoes || {};
             dentroDoSite = true;
+            // Entrada normal toca; restauração só retoma se estava tocando.
+            querTocando = opcoes.restaurando ? !!opcoes.tocar : true;
+            salvarSessao(opcoes.restaurando ? (parseInt(opcoes.rolagem, 10) || 0) : undefined);
             const splash = document.getElementById('splash-screen');
             splash.style.opacity = '0';
             splash.style.visibility = 'hidden';
+            splash.style.pointerEvents = 'none';
 
             document.getElementById('reactionMenu').style.display = 'block';
-            fadeInAudio();
+            if (querTocando) fadeInAudio();
+            else audio.volume = volumeDesejado;
 
             if (!siteJaInicializado) {
                 siteJaInicializado = true;
@@ -1301,6 +1394,8 @@
 
         function sairDoAplicativo() {
             dentroDoSite = false;
+            querTocando = false;
+            limparSessao();
 
             // Para a rádio e qualquer fade/timer que pudesse religar o som.
             clearInterval(fadeInterval);
@@ -1351,6 +1446,7 @@
             const splash = document.getElementById('splash-screen');
             splash.style.visibility = 'visible';
             splash.style.opacity = '1';
+            splash.style.pointerEvents = 'auto';
 
             // Tentativa extra de fechar de verdade (só funciona em janela
             // aberta por script ou em alguns PWAs; se não fechar, fica na tela inicial).
@@ -1654,6 +1750,31 @@
             setTimeout(() => { el.remove(); }, 2000);
             if (navigator.vibrate) navigator.vibrate(30);
         }
+
+        // ===== RESTAURAÇÃO DE SESSÃO =====
+        // Se já tinha entrado e não saiu pelo botão Sair, entra direto no
+        // player (sem splash), com volume e rolagem de onde parou. Se
+        // estava tocando, tenta retomar; se o navegador bloquear o som
+        // sem toque, o play fica pronto — nunca volta pra tela inicial.
+        (function restaurarSessao() {
+            const sessao = lerSessao();
+            if (!sessao || !sessao.entrou) return;
+            const vol = parseFloat(sessao.volume);
+            if (!isNaN(vol)) volumeDesejado = Math.min(1, Math.max(0, vol));
+            const slider = document.getElementById('vol-control');
+            if (slider) slider.value = volumeDesejado;
+            audio.volume = volumeDesejado;
+            iniciarSite({ restaurando: true, tocar: !!sessao.tocando, rolagem: sessao.rolagem });
+            const rolagem = parseInt(sessao.rolagem, 10);
+            if (rolagem > 0) {
+                let ouvinteMexeu = false;
+                const marcar = () => { ouvinteMexeu = true; };
+                window.addEventListener('pointerdown', marcar, { once: true, passive: true });
+                window.addEventListener('touchstart', marcar, { once: true, passive: true });
+                requestAnimationFrame(() => window.scrollTo(0, rolagem));
+                setTimeout(() => { if (!ouvinteMexeu) window.scrollTo(0, rolagem); }, 700);
+            }
+        })();
     </script>
 </body>
 </html>
