@@ -26,6 +26,9 @@
         nav { background: rgba(10, 14, 39, 0.9); backdrop-filter: blur(15px); border-bottom: 1px solid rgba(176, 26, 122, 0.5); padding: 12px 0; display: flex; justify-content: center; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 1000; box-shadow: 0 4px 25px rgba(0,0,0,0.8); width: 100%; }
         nav a { color: #ddd; text-decoration: none; font-weight: 800; text-transform: uppercase; font-size: 11px; transition: all 0.3s ease; padding: 8px 14px; border-radius: 20px; letter-spacing: 0.5px; position: relative; }
         nav a:hover, nav a:active { color: white !important; background: var(--magenta); box-shadow: 0 0 15px var(--magenta); transform: translateY(-2px); }
+        .btn-sair-top { color: white; background: linear-gradient(135deg, var(--magenta), var(--roxo-neon)); border: 1px solid var(--magenta); font-family: inherit; font-weight: 900; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; padding: 8px 14px; border-radius: 20px; cursor: pointer; box-shadow: 0 0 12px rgba(176, 26, 122, 0.55); transition: all 0.3s ease; }
+        .btn-sair-top:hover, .btn-sair-top:active { box-shadow: 0 0 18px var(--magenta); transform: translateY(-2px); }
+        .btn-sair-top:focus-visible { outline: 2px solid var(--dourado); outline-offset: 2px; }
 
         /* PAINEL PEDIDO & TEMPO */
         .painel-tempo-real { background: rgba(255, 255, 255, 0.05); border: 2px solid var(--magenta); border-radius: 15px; padding: 12px; margin: 15px auto; max-width: 500px; display: flex; justify-content: space-around; align-items: center; color: white; animation: animacaoCores 5s infinite ease-in-out; transition: border-color 1s ease; }
@@ -190,7 +193,7 @@
         .nav-btn:hover { background: var(--magenta); box-shadow: 0 0 15px var(--magenta); }
         .nav-counter { color: #888; font-size: 12px; font-weight: bold; }
 
-        @media (max-width: 600px) { nav { gap: 5px; flex-wrap: wrap; padding: 10px 5px; } nav a { font-size: 10px; padding: 6px 10px; } .ranking-item { flex-direction: column; align-items: flex-start; } .rank-buttons { width: 100%; justify-content: space-between; } }
+        @media (max-width: 600px) { nav { gap: 5px; flex-wrap: wrap; padding: 10px 5px; } nav a, .btn-sair-top { font-size: 10px; padding: 6px 10px; } .ranking-item { flex-direction: column; align-items: flex-start; } .rank-buttons { width: 100%; justify-content: space-between; } }
         
         .reaction-wrapper { position: fixed; bottom: 82px; right: 18px; z-index: 10000; width: 50px; height: 50px; display: none; }
         .r-btn { position: absolute; width: 55px; height: 55px; border-radius: 50%; border: 2px solid var(--magenta); background: rgba(10, 14, 39, 0.95); color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 5px 15px rgba(0,0,0,0.5); padding: 0; left: 0; top: 0; }
@@ -273,6 +276,7 @@
         <a href="#video">TV TOP</a>
         <a href="#pedido">PEDIR MÚSICA</a>
         <a href="#mural">MURAL</a>
+        <button type="button" class="btn-sair-top" onclick="sairDoAplicativo()" aria-label="Sair do aplicativo">⏻ SAIR</button>
     </nav>
 
     <div class="noticias-ticker">
@@ -459,6 +463,10 @@
         let dadosOnibusGlobais = [];
         let radioEstavaTocando = false;
         let historicoMusicas = [];
+        let dentroDoSite = false;
+        let siteJaInicializado = false;
+        let metadadosInterval = null;
+        let programacaoInterval = null;
 
         const colorThief = new ColorThief();
 
@@ -518,6 +526,7 @@
         function fadeInAudio() {
             audio.volume = 0;
             audio.play().then(() => {
+                if (!dentroDoSite) { audio.pause(); isPlaying = false; return; }
                 isPlaying = true;
                 const btn = document.getElementById('btn-player');
                 document.getElementById('icon-play').style.display = 'none';
@@ -1144,28 +1153,93 @@
         }
 
         function iniciarSite() {
+            dentroDoSite = true;
             const splash = document.getElementById('splash-screen');
             splash.style.opacity = '0';
             splash.style.visibility = 'hidden';
 
             document.getElementById('reactionMenu').style.display = 'block';
-            fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
-                if(data.efeitos !== "OFF") startFireworks();
-            });
-            
             fadeInAudio();
-            
-            setTimeout(() => { atualizarProgramacao(); }, 500);
-            setTimeout(() => { carregarRanking(); }, 1000);
-            setTimeout(() => { carregarConfig(); }, 1500);
-            setTimeout(() => { carregarAnuncios(); }, 2000);
-            setTimeout(() => { carregarVideoSemana(); }, 2200);
-            setTimeout(() => { 
-                atualizarMetadados(); 
-                setInterval(atualizarMetadados, 30000); 
-            }, 2500);
-            
-            setInterval(atualizarProgramacao, 3600000);
+
+            if (!siteJaInicializado) {
+                siteJaInicializado = true;
+                fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
+                    if(dentroDoSite && data.efeitos !== "OFF") startFireworks();
+                });
+
+                setTimeout(() => { atualizarProgramacao(); }, 500);
+                setTimeout(() => { carregarRanking(); }, 1000);
+                setTimeout(() => { carregarConfig(); }, 1500);
+                setTimeout(() => { carregarAnuncios(); }, 2000);
+                setTimeout(() => { carregarVideoSemana(); }, 2200);
+                setTimeout(() => {
+                    atualizarMetadados();
+                    if (!metadadosInterval) metadadosInterval = setInterval(atualizarMetadados, 30000);
+                }, 2500);
+            } else {
+                atualizarMetadados();
+                if (!metadadosInterval) metadadosInterval = setInterval(atualizarMetadados, 30000);
+            }
+
+            if (!programacaoInterval) programacaoInterval = setInterval(atualizarProgramacao, 3600000);
+        }
+
+        function sairDoAplicativo() {
+            dentroDoSite = false;
+
+            // Para a rádio e qualquer fade/timer que pudesse religar o som.
+            clearInterval(fadeInterval);
+            clearTimeout(sleepTimer);
+            clearInterval(alarmInterval);
+            const relogio = document.getElementById('clock');
+            if (relogio) relogio.classList.remove('active-timer');
+            audio.pause();
+            try { audio.currentTime = 0; } catch (e) {}
+            isPlaying = false;
+            radioEstavaTocando = false;
+
+            const btnPlayer = document.getElementById('btn-player');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            if (btnPlayer) btnPlayer.classList.remove('playing-pulse');
+            if (iconPlay) iconPlay.style.display = 'block';
+            if (iconPause) iconPause.style.display = 'none';
+            document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
+            if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+
+            // Para o clipe da capa e invalida buscas ainda em andamento.
+            clipeBuscaSeq++;
+            clipeMusicaAtual = "";
+            ultimaMusicaBuscada = "";
+            esconderClipe();
+
+            // Fecha também o modal de vídeo, sem religar a rádio.
+            const modalClipes = document.getElementById('modal-tv-clipes');
+            const iframeClipes = document.getElementById('iframe-clipes');
+            if (modalClipes) modalClipes.style.display = 'none';
+            if (iframeClipes) iframeClipes.removeAttribute('src');
+
+            // Pausa as atualizações enquanto estiver na tela inicial.
+            if (metadadosInterval) { clearInterval(metadadosInterval); metadadosInterval = null; }
+            if (programacaoInterval) { clearInterval(programacaoInterval); programacaoInterval = null; }
+
+            const reactionMenu = document.getElementById('reactionMenu');
+            if (reactionMenu) {
+                reactionMenu.classList.remove('expanded');
+                reactionMenu.style.display = 'none';
+            }
+
+            document.title = "Rádio Top Itatiba FM - 91.5";
+            window.scrollTo({ top: 0, behavior: 'auto' });
+
+            // "Sair" que funciona em qualquer navegador/PWA: volta pra tela inicial.
+            const splash = document.getElementById('splash-screen');
+            splash.style.visibility = 'visible';
+            splash.style.opacity = '1';
+
+            // Tentativa extra de fechar de verdade (só funciona em janela
+            // aberta por script ou em alguns PWAs; se não fechar, fica na tela inicial).
+            try { window.close(); } catch (e) {}
         }
 
         let ultimaMusicaBuscada = "";
@@ -1272,7 +1346,7 @@
         }
 
         async function atualizarClipe(nomeMusica) {
-            if (nomeMusica === clipeMusicaAtual) return;
+            if (!dentroDoSite || nomeMusica === clipeMusicaAtual) return;
             clipeMusicaAtual = nomeMusica;
             const seq = ++clipeBuscaSeq;
             esconderClipe(); // volta pra capa enquanto busca / se não achar
@@ -1290,7 +1364,7 @@
                 // se a música ainda for a mesma. Enquanto isso, fica a capa.
                 clipeTentativas[nomeMusica] = 1;
                 setTimeout(() => {
-                    if (clipeMusicaAtual === nomeMusica && !clipeVideoIdAtual) {
+                    if (dentroDoSite && clipeMusicaAtual === nomeMusica && !clipeVideoIdAtual) {
                         clipeMusicaAtual = "";
                         atualizarClipe(nomeMusica);
                     }
@@ -1342,6 +1416,7 @@
 
         function atualizarMetadados() {
             const aplicar = (nomeMusica, ouvintes) => {
+                if (!dentroDoSite) return;
                 if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) {
                     document.getElementById('qtd-ouvintes').innerText = ouvintes;
                 }
