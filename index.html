@@ -54,6 +54,8 @@
         @media (min-width: 768px) { .video-embed-container { max-width: 700px; } .video-embed { padding-bottom: 50%; } }
         .bg-blur-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: blur(20px) brightness(0.6); z-index: 1; transition: background-image 0.5s ease; }
         .capa-tv-img { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); height:90%; width:90%; object-fit:contain; z-index:2; border-radius:10px; }
+        .clipe-tv-iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; z-index:3; display:none; pointer-events:none; background:#000; }
+        .clipe-tv-iframe.ativo { display:block; }
         @keyframes video-glow { 0% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } 25% { box-shadow: 0 0 20px var(--roxo-neon); border-color: var(--roxo-neon); } 50% { box-shadow: 0 0 20px var(--dourado); border-color: var(--dourado); } 75% { box-shadow: 0 0 20px var(--verde-whatsapp); border-color: var(--verde-whatsapp); } 100% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } }
 
         .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; background: #000; border-radius: 15px; border: 2px solid #333; }
@@ -290,6 +292,7 @@
         <div class="video-embed">
             <div id="blur-bg" class="bg-blur-layer" style="background-image: url('logo.png');"></div>
             <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum">
+            <iframe id="clipe-tv" class="clipe-tv-iframe" title="Clipe da música tocando" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
         </div>
     </div>
 
@@ -1167,6 +1170,124 @@
 
         let ultimaMusicaBuscada = "";
 
+        // ===== CLIPE DA MÚSICA TOCANDO (mudo, no lugar da capa; sem clipe = capa) =====
+        let clipeMusicaAtual = "";
+        let clipeVideoIdAtual = "";
+        let clipeBuscaSeq = 0;
+        const clipeCache = {};
+        let invidiousInstancias = null;
+
+        function fetchComTimeout(url, ms) {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), ms);
+            return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(t));
+        }
+
+        function normalizarTexto(s) {
+            return (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+        }
+
+        function esconderClipe() {
+            const iframe = document.getElementById('clipe-tv');
+            if (!iframe) return;
+            iframe.classList.remove('ativo');
+            if (iframe.getAttribute('src')) iframe.removeAttribute('src');
+            clipeVideoIdAtual = "";
+        }
+
+        function mostrarClipe(videoId, nomeMusica, seq) {
+            const iframe = document.getElementById('clipe-tv');
+            if (!iframe || seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return;
+            if (videoId === clipeVideoIdAtual && iframe.classList.contains('ativo')) return;
+            clipeVideoIdAtual = videoId;
+            // Mudo e em loop: é imagem em movimento, o som é o da rádio.
+            iframe.onload = function() {
+                if (seq === clipeBuscaSeq && nomeMusica === clipeMusicaAtual) iframe.classList.add('ativo');
+            };
+            iframe.src = "https://www.youtube-nocookie.com/embed/" + videoId +
+                "?autoplay=1&mute=1&controls=0&loop=1&playlist=" + videoId +
+                "&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0";
+        }
+
+        async function listarInstanciasInvidious() {
+            if (invidiousInstancias) return invidiousInstancias;
+            const reserva = ["https://yt.chocolatemoo53.com"];
+            try {
+                const r = await fetchComTimeout("https://api.invidious.io/instances.json?sort_by=health", 6000);
+                const lista = await r.json();
+                const boas = lista
+                    .filter(par => par[1] && par[1].api && par[1].cors && par[1].type === "https" && !(par[1].monitor && par[1].monitor.down))
+                    .map(par => par[1].uri.replace(/\/$/, ""));
+                invidiousInstancias = [...new Set([...boas, ...reserva])];
+            } catch (e) {
+                invidiousInstancias = reserva;
+            }
+            return invidiousInstancias;
+        }
+
+        function escolherVideo(resultados, nomeMusica) {
+            const tokens = normalizarTexto(nomeMusica).split(" ").filter(w => w.length >= 2);
+            let melhor = null, melhorNota = -1;
+            (resultados || []).forEach((v, idx) => {
+                if (!v || v.type !== "video" || !/^[\w-]{11}$/.test(v.videoId || "")) return;
+                const dur = v.lengthSeconds || 0;
+                if (dur && (dur < 60 || dur > 900)) return; // fora short e vídeo longo demais
+                const titulo = normalizarTexto(v.title);
+                const casamentos = tokens.filter(w => titulo.split(" ").includes(w)).length;
+                if (casamentos < 2) return; // sem casamento mínimo, melhor ficar na capa
+                // Ranking do YouTube manda; título/canal só desempatam.
+                let nota = Math.max(0, 30 - idx * 6) + casamentos * 4;
+                if (v.authorVerified) nota += 3;
+                if (/official|oficial|clipe/.test(titulo)) nota += 2;
+                if (/lyric|letra|karaoke|cover|remix|sped|slowed|nightcore/.test(titulo)) nota -= 20;
+                if (nota > melhorNota) { melhorNota = nota; melhor = v; }
+            });
+            return melhor ? melhor.videoId : null;
+        }
+
+        async function buscarClipeInvidious(nomeMusica) {
+            const instancias = await listarInstanciasInvidious();
+            const q = encodeURIComponent(nomeMusica + " clipe oficial");
+            for (const base of instancias.slice(0, 3)) {
+                try {
+                    const r = await fetchComTimeout(base + "/api/v1/search?q=" + q + "&type=video&region=BR", 9000);
+                    if (!r.ok) continue;
+                    const id = escolherVideo(await r.json(), nomeMusica);
+                    if (id) return id;
+                } catch (e) { /* tenta a próxima instância */ }
+            }
+            return null;
+        }
+
+        async function buscarClipeYouTubeProxy(nomeMusica) {
+            try {
+                const yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(nomeMusica + " clipe oficial");
+                const r = await fetchComTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(yt), 15000);
+                if (!r.ok) return null;
+                const dados = await r.json();
+                const m = (dados.contents || "").match(/"videoId":"([\w-]{11})"/);
+                return m ? m[1] : null;
+            } catch (e) { return null; }
+        }
+
+        async function atualizarClipe(nomeMusica) {
+            if (nomeMusica === clipeMusicaAtual) return;
+            clipeMusicaAtual = nomeMusica;
+            const seq = ++clipeBuscaSeq;
+            esconderClipe(); // volta pra capa enquanto busca / se não achar
+            if (!nomeMusica || nomeMusica.length < 4 ||
+                /vinheta|comercial|hora certa|radio top|top itatiba|intervalo|propaganda|ao vivo/i.test(nomeMusica)) return;
+            if (clipeCache[nomeMusica]) { mostrarClipe(clipeCache[nomeMusica], nomeMusica, seq); return; }
+            let videoId = await buscarClipeInvidious(nomeMusica);
+            if (!videoId && seq === clipeBuscaSeq) videoId = await buscarClipeYouTubeProxy(nomeMusica);
+            if (seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return; // música já trocou
+            if (videoId) {
+                clipeCache[nomeMusica] = videoId;
+                mostrarClipe(videoId, nomeMusica, seq);
+            }
+            // sem clipe: fica a capa, do jeito que o Leandro pediu
+        }
+
         // NOTIFICAÇÃO NATIVA COM FALLBACK AUTOMÁTICO PARA A LOGO DA RÁDIO (EVITA CAIXA BRANCA)
         function enviarNotificacaoNativa(nomeMusica, urlCapa) {
             if ("Notification" in window && Notification.permission === "granted") {
@@ -1219,6 +1340,7 @@
                     document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
                     if (nomeMusica !== ultimaMusicaBuscada) {
                         ultimaMusicaBuscada = nomeMusica;
+                        atualizarClipe(nomeMusica);
                         adicionarAoHistorico(nomeMusica);
                         fetch(urlGoogle, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'},
                             body: JSON.stringify({ action:"registrar_musica", musica:nomeMusica }) }).catch(()=>{});
