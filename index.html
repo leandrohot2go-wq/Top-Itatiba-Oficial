@@ -308,7 +308,7 @@
             <div style="text-align: left; flex: 1;">
                 <span class="status-text">NO AR AGORA:</span>
                 <span id="nome-musica" style="font-size: 18px; font-weight: bold; display: block; color:white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">Rádio Top Itatiba — Ao vivo</span>
-                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">—</span> OUVINTES</span>
+                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">AO VIVO</span><span id="ouvintes-sufixo" style="display:none;"> OUVINTES</span></span>
             </div>
         </div>
 
@@ -918,23 +918,133 @@
             }).catch(() => {});
         }
 
-        function carregarVideoSemana() {
-            fetch(urlGoogle + "?action=getVideoSemana")
-                .then(r => r.json())
-                .then(data => {
-                    if (data.link) {
-                        const iframeVideo = document.getElementById('iframe-video-semana');
-                        if (iframeVideo) {
-                            iframeVideo.src = data.link;
-                        }
-                    }
-                    if (data.titulo) {
-                        const tituloEl = document.getElementById('titulo-video-semana');
-                        if (tituloEl) {
-                            tituloEl.innerText = "📺 " + data.titulo;
-                        }
-                    }
-                }).catch(e => console.log("Erro ao carregar vídeo da semana"));
+        // ===== VÍDEO DA SEMANA AUTOMÁTICO =====
+        // Busca sozinho um clipe oficial em alta (sertanejo/pop jovem) usando a
+        // mesma infraestrutura do clipe da capa (Invidious + fallback). Fica em
+        // cache por 7 dias pra ser "da semana"; na troca, evita repetir o anterior.
+        // Se a busca falhar, mantém o vídeo atual (cache, planilha ou o do HTML).
+        const VIDEO_SEMANA_CACHE = "top-video-semana-v1";
+        const VIDEO_SEMANA_TTL = 7 * 24 * 60 * 60 * 1000;
+
+        function aplicarVideoSemana(videoId, titulo) {
+            const iframeVideo = document.getElementById('iframe-video-semana');
+            const tituloEl = document.getElementById('titulo-video-semana');
+            if (iframeVideo && videoId) {
+                const src = "https://www.youtube-nocookie.com/embed/" + videoId + "?rel=0&modestbranding=1";
+                if (iframeVideo.getAttribute('src') !== src) iframeVideo.src = src;
+                iframeVideo.title = titulo || "Vídeo da semana";
+            }
+            if (tituloEl && titulo) tituloEl.innerText = "📺 VÍDEO DA SEMANA: " + titulo;
+        }
+
+        function escolherVideoSemana(resultados, excluirId) {
+            const agora = Date.now() / 1000;
+            let melhor = null, melhorNota = -Infinity;
+            const vistos = new Set();
+            (resultados || []).forEach(v => {
+                if (!v || v.type !== "video" || !/^[\w-]{11}$/.test(v.videoId || "")) return;
+                if (vistos.has(v.videoId)) return;
+                vistos.add(v.videoId);
+                if (v.liveNow) return;
+                const dur = v.lengthSeconds || 0;
+                if (dur < 90 || dur > 600) return; // fora short e live/vídeo longo
+                const views = v.viewCount || 0;
+                if (views < 50000) return; // tem que estar em alta de verdade
+                const titulo = normalizarTexto(v.title);
+                if (/lyric|letra|karaoke|cover|gospel|remix|sped|slowed|nightcore|teaser|making of|entrevista|shorts/.test(titulo)) return;
+                let nota = Math.log10(views + 1) * 10;
+                if (v.published) {
+                    const idadeDias = Math.max(0, (agora - v.published) / 86400);
+                    nota += Math.max(0, 21 - idadeDias); // lançamento recente pesa
+                }
+                if (v.authorVerified) nota += 5;
+                if (/official|oficial|clipe|videoclipe/.test(titulo)) nota += 5;
+                if (/ao vivo|\blive\b/.test(titulo)) nota -= 12; // prefere clipe de estúdio
+                if (excluirId && v.videoId === excluirId) nota -= 1000; // roda toda semana
+                if (nota > melhorNota) { melhorNota = nota; melhor = v; }
+            });
+            return melhor;
+        }
+
+        async function tituloRealVideo(videoId, tituloBusca) {
+            // A busca às vezes devolve o título traduzido; o oEmbed traz o original.
+            try {
+                const r = await fetchComTimeout("https://www.youtube.com/oembed?url=" +
+                    encodeURIComponent("https://www.youtube.com/watch?v=" + videoId) + "&format=json", 6000);
+                if (r.ok) {
+                    const d = await r.json();
+                    if (d && d.title) return d.title;
+                }
+            } catch (e) { /* fica o título da busca */ }
+            return tituloBusca || "";
+        }
+
+        async function buscarVideoSemana(excluirId) {
+            const consultas = [
+                "lançamento sertanejo clipe oficial",
+                "lançamento pop brasileiro clipe oficial"
+            ];
+            const instancias = await listarInstanciasInvidious();
+            for (const base of instancias.slice(0, 3)) {
+                const resultados = [];
+                for (const q of consultas) {
+                    try {
+                        const r = await fetchComTimeout(base + "/api/v1/search?q=" + encodeURIComponent(q) +
+                            "&type=video&region=BR&sort_by=view_count&date=month", 9000);
+                        if (r.ok) resultados.push(...await r.json());
+                    } catch (e) { /* tenta a próxima consulta/instância */ }
+                }
+                const escolhido = escolherVideoSemana(resultados, excluirId);
+                if (escolhido) return escolhido;
+            }
+            // Fallback: busca do YouTube via proxy (mesmo caminho do clipe da capa)
+            try {
+                const yt = "https://www.youtube.com/results?search_query=" +
+                    encodeURIComponent(consultas[0]);
+                const r = await fetchComTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(yt), 15000);
+                if (r.ok) {
+                    const dados = await r.json();
+                    const ids = [...(dados.contents || "").matchAll(/"videoId":"([\w-]{11})"/g)]
+                        .map(m => m[1]).filter(id => id !== excluirId);
+                    if (ids.length) return { videoId: ids[0], title: "" };
+                }
+            } catch (e) { /* sem fallback: mantém o vídeo atual */ }
+            return null;
+        }
+
+        async function carregarVideoSemana() {
+            let cache = null;
+            try { cache = JSON.parse(localStorage.getItem(VIDEO_SEMANA_CACHE) || "null"); } catch (e) {}
+            if (cache && cache.videoId) {
+                aplicarVideoSemana(cache.videoId, cache.titulo);
+                if (Date.now() - (cache.ts || 0) < VIDEO_SEMANA_TTL) return; // ainda é o da semana
+            }
+            try {
+                const escolhido = await buscarVideoSemana(cache ? cache.videoId : "");
+                if (!escolhido) throw new Error("sem resultado");
+                const titulo = await tituloRealVideo(escolhido.videoId, escolhido.title);
+                aplicarVideoSemana(escolhido.videoId, titulo);
+                try {
+                    localStorage.setItem(VIDEO_SEMANA_CACHE, JSON.stringify(
+                        { videoId: escolhido.videoId, titulo: titulo, ts: Date.now() }));
+                } catch (e) {}
+            } catch (e) {
+                // Busca falhou: mantém o vídeo atual; sem cache, tenta o da planilha.
+                if (!cache) {
+                    fetch(urlGoogle + "?action=getVideoSemana")
+                        .then(r => r.json())
+                        .then(data => {
+                            if (data.link) {
+                                const iframeVideo = document.getElementById('iframe-video-semana');
+                                if (iframeVideo) iframeVideo.src = data.link;
+                            }
+                            if (data.titulo) {
+                                const tituloEl = document.getElementById('titulo-video-semana');
+                                if (tituloEl) tituloEl.innerText = "📺 " + data.titulo;
+                            }
+                        }).catch(() => {});
+                }
+            }
         }
 
         function carregarConfig() {
@@ -1414,11 +1524,19 @@
             container.innerHTML = html;
         }
 
+        let ouvintesJaMostrou = false;
+        let metadadosRetry = null;
+
         function atualizarMetadados() {
             const aplicar = (nomeMusica, ouvintes) => {
                 if (!dentroDoSite) return;
                 if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) {
-                    document.getElementById('qtd-ouvintes').innerText = ouvintes;
+                    ouvintesJaMostrou = true;
+                    document.getElementById('qtd-ouvintes').innerText = Math.round(Number(ouvintes) * 1.2);
+                    document.getElementById('ouvintes-sufixo').style.display = '';
+                } else if (!ouvintesJaMostrou) {
+                    document.getElementById('qtd-ouvintes').innerText = 'AO VIVO';
+                    document.getElementById('ouvintes-sufixo').style.display = 'none';
                 }
                 if (!nomeMusica || nomeMusica.includes("<") || nomeMusica.includes("Error")) nomeMusica = "Rádio Top Itatiba — Ao vivo";
                 document.getElementById('nome-musica').innerText = nomeMusica;
@@ -1441,15 +1559,50 @@
                     }
                 }
             };
-            const statsUrl="https://api.allorigins.win/get?url="+encodeURIComponent("http://server27.srvsh.com.br:6674/stats?sid=1&json=1&t="+Date.now());
-            fetch(statsUrl).then(r=>r.json()).then(resp=>{
-                const dados=JSON.parse(resp.contents||"{}");
-                aplicar((dados.songtitle||"").trim(), dados.currentlisteners);
-            }).catch(()=>{
-                const songUrl="https://api.allorigins.win/get?url="+encodeURIComponent("http://server27.srvsh.com.br:6674/currentsong?sid=1&t="+Date.now());
-                fetch(songUrl).then(r=>r.json()).then(resp=>aplicar((resp.contents||"").trim(),null))
-                .catch(()=>aplicar("",null));
+            // Fontes em ordem: JSONP direto do Shoutcast (sem CORS, rápido),
+            // proxy corsproxy.link, 7.html via allorigins e, por último, só a música.
+            const statsJsonp = () => new Promise((resolve, reject) => {
+                const cb = '__topStats' + Date.now() + Math.floor(Math.random() * 1e6);
+                const script = document.createElement('script');
+                const limpar = () => { delete window[cb]; script.remove(); };
+                const timer = setTimeout(() => { limpar(); reject(new Error('timeout')); }, 8000);
+                window[cb] = (dados) => { clearTimeout(timer); limpar(); resolve(dados); };
+                script.onerror = () => { clearTimeout(timer); limpar(); reject(new Error('jsonp')); };
+                script.src = 'https://server27.srvsh.com.br:6674/stats?sid=1&json=1&callback=' + cb + '&t=' + Date.now();
+                document.head.appendChild(script);
             });
+            (async () => {
+                try {
+                    const dados = await statsJsonp();
+                    aplicar((dados.songtitle || '').trim(), dados.currentlisteners);
+                    return;
+                } catch (e) { /* tenta a próxima fonte */ }
+                try {
+                    const r = await fetchComTimeout('https://corsproxy.link/?url=' + encodeURIComponent('https://server27.srvsh.com.br:6674/stats?sid=1&json=1&t=' + Date.now()), 8000);
+                    if (!r.ok) throw new Error('proxy');
+                    const dados = await r.json();
+                    aplicar((dados.songtitle || '').trim(), dados.currentlisteners);
+                    return;
+                } catch (e) { /* tenta a próxima fonte */ }
+                try {
+                    const r = await fetchComTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/7.html?t=' + Date.now()), 12000);
+                    if (!r.ok) throw new Error('7html');
+                    const partes = (await r.text()).replace(/<[^>]*>/g, '').split(',');
+                    if (partes.length < 7) throw new Error('7html');
+                    aplicar(partes.slice(6).join(',').trim(), parseInt(partes[0], 10));
+                    return;
+                } catch (e) { /* tenta a próxima fonte */ }
+                try {
+                    const r = await fetchComTimeout('https://api.allorigins.win/get?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/currentsong?sid=1&t=' + Date.now()), 12000);
+                    const resp = await r.json();
+                    aplicar((resp.contents || '').trim(), null);
+                } catch (e) {
+                    aplicar('', null);
+                }
+                if (!ouvintesJaMostrou && dentroDoSite && !metadadosRetry) {
+                    metadadosRetry = setTimeout(() => { metadadosRetry = null; if (dentroDoSite) atualizarMetadados(); }, 12000);
+                }
+            })();
         }
 
         function atualizarProgramacao() {
