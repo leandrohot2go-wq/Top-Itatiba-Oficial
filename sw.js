@@ -68,3 +68,17 @@ self.addEventListener('fetch', event => {
       .catch(() => caches.match(req))
   );
 });
+
+// Clique na notificação (música/push): foca o app aberto ou abre o site.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
+      for (const c of lista) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+      }
+      return clients.openWindow(destino);
+    })
+  );
+});

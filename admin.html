@@ -245,12 +245,15 @@
         }
 
         function enviarPush() {
-            let msg = document.getElementById('admin-push').value;
+            let msg = document.getElementById('admin-push').value.trim();
             if(!msg) return alert("Digite uma mensagem!");
-            enviarUpdate({ action: "enviar_push", mensagem: msg });
+            // Um comando só, um alerta só. O aviso também vira o letreiro
+            // do Plantão Top, como já era.
+            enviarUpdate({ action: "enviar_push", mensagem: msg }, true);
             document.getElementById('admin-news').value = msg;
-            salvarNoticias();
+            enviarUpdate({ action: "update_admin", noticias: msg }, true);
             document.getElementById('admin-push').value = "";
+            alert("📣 Aviso enviado ao servidor.\n\nEle chega como notificação pra quem autorizou as notificações no app/site.");
         }
 
         function salvarNoticias() { enviarUpdate({ action: "update_admin", noticias: document.getElementById('admin-news').value }); }
@@ -272,7 +275,7 @@
         }
 
         function salvarTv() { enviarUpdate({ action: "update_admin", tv_link: document.getElementById('admin-tv').value }); }
-        function enviarUpdate(dados) { fetch(urlGoogle, { method: 'POST', mode: 'no-cors', body: JSON.stringify(dados) }).then(() => alert("✅ Comando enviado com sucesso!")); }
+        function enviarUpdate(dados, silencioso) { fetch(urlGoogle, { method: 'POST', mode: 'no-cors', body: JSON.stringify(dados) }).then(() => { if (!silencioso) alert("✅ Comando enviado com sucesso!"); }); }
         function scrollPara(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
     </script>
 </body>

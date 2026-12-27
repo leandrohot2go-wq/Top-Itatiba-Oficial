@@ -535,9 +535,109 @@
             navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); console.log("Service Worker Registado!"); }).catch(()=>{});
         }
 
+        // ===== NOTIFICAÇÕES (troca de música + push do painel) =====
+        // Config pública do Firebase (a mesma do firebase-messaging-sw.js).
+        const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyAv6nXf5AwTgMh2R5cny0GqoABavJn4kVI",
+  authDomain: "radiotopitatiba-1cd4d.firebaseapp.com",
+  projectId: "radiotopitatiba-1cd4d",
+  storageBucket: "radiotopitatiba-1cd4d.firebasestorage.app",
+  messagingSenderId: "120739759000",
+  appId: "1:120739759000:web:8f210171327411972b61ed",
+  measurementId: "G-0ETWMEXNYE"
+};
+        // Chave pública VAPID (Web Push) do console do Firebase
+        // (Configurações do projeto > Cloud Messaging > Certificados Web Push).
+        // Sem ela o navegador não gera token e o push do painel não tem
+        // pra quem entregar. Pode vir daqui ou do Apps Script
+        // (?action=getPushConfig -> {"vapidKey":"..."}), sem republicar o site.
+        const VAPID_KEY = "";
+        let permissaoNotificacaoPedida = false;
+        let pushRegistroTentado = false;
+
         function pedirPermissaoNotificacao() {
-            if ("Notification" in window && Notification.permission !== "granted") {
-                Notification.requestPermission();
+            // Só pede uma vez por sessão, só se ainda não decidiu, e só a
+            // partir de gesto do ouvinte (entrar / dar play). Pedir toda
+            // hora ou sem gesto faz o Chrome bloquear/ignorar.
+            if (!("Notification" in window)) return;
+            if (Notification.permission === "granted") { registrarPushFCM(); return; }
+            if (Notification.permission !== "default" || permissaoNotificacaoPedida) return;
+            permissaoNotificacaoPedida = true;
+            try {
+                const p = Notification.requestPermission();
+                if (p && p.then) p.then((r) => { if (r === "granted") registrarPushFCM(); }).catch(() => {});
+            } catch (e) {}
+        }
+
+        function carregarScript(src) {
+            return new Promise((resolve, reject) => {
+                const s = document.createElement("script");
+                s.src = src; s.onload = resolve; s.onerror = reject;
+                document.head.appendChild(s);
+            });
+        }
+
+        // Registra o token FCM deste aparelho e manda pro Apps Script
+        // guardar. É esse token que o "enviar_push" do painel precisa
+        // pra entregar a notificação. Sem VAPID, não há token: o resto
+        // (notificação local de troca de música) funciona mesmo assim.
+        async function registrarPushFCM() {
+            if (pushRegistroTentado) return;
+            if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            pushRegistroTentado = true;
+            try {
+                let vapidKey = VAPID_KEY;
+                if (!vapidKey) {
+                    try {
+                        const r = await fetch(urlGoogle + "?action=getPushConfig");
+                        const cfg = await r.json();
+                        vapidKey = (cfg && cfg.vapidKey) || "";
+                    } catch (e) {}
+                }
+                if (!vapidKey) { console.log("Push: falta a chave VAPID (console Firebase ou getPushConfig)."); return; }
+                if (!window.firebase) {
+                    await carregarScript("https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js");
+                    await carregarScript("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js");
+                }
+                if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+                // Escopo próprio do FCM: não briga com o sw.js do PWA.
+                const registro = await navigator.serviceWorker.register("firebase-messaging-sw.js", {
+                    scope: "firebase-cloud-messaging-push-scope"
+                });
+                const token = await firebase.messaging().getToken({ vapidKey: vapidKey, serviceWorkerRegistration: registro });
+                if (!token) return;
+                // Só reenvia se o token mudou neste aparelho.
+                if (localStorage.getItem("top-push-token") !== token) {
+                    localStorage.setItem("top-push-token", token);
+                    fetch(urlGoogle, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "registrar_token_push", token: token, ua: navigator.userAgent }) }).catch(() => {});
+                }
+                // Push com o app aberto/em segundo plano: mostra igual ao fechado.
+                firebase.messaging().onMessage((payload) => {
+                    const n = (payload && (payload.notification || payload.data)) || {};
+                    mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", "top-aviso");
+                });
+            } catch (e) { console.log("Push FCM não registrado:", e); }
+        }
+
+        function mostrarNotificacao(titulo, corpo, icone, tag) {
+            if (!("Notification" in window) || Notification.permission !== "granted") return;
+            const opcoes = {
+                body: corpo,
+                icon: icone || "logo.png",
+                badge: "logo.png",
+                tag: tag || "top-aviso",
+                renotify: true,
+                vibrate: [200, 100, 200],
+                data: { url: location.href }
+            };
+            if ("serviceWorker" in navigator) {
+                navigator.serviceWorker.ready
+                    .then((reg) => reg.showNotification(titulo, opcoes))
+                    .catch(() => { try { new Notification(titulo, opcoes); } catch (e) {} });
+            } else {
+                try { new Notification(titulo, opcoes); } catch (e) {}
             }
         }
 
@@ -564,7 +664,7 @@
         }
 
         function togglePlay() {
-            pedirPermissaoNotificacao();
+            if (!isPlaying) pedirPermissaoNotificacao();
             const btn = document.getElementById('btn-player');
             const iconPlay = document.getElementById('icon-play');
             const iconPause = document.getElementById('icon-pause');
@@ -1366,6 +1466,8 @@
             splash.style.pointerEvents = 'none';
 
             document.getElementById('reactionMenu').style.display = 'block';
+            if (!opcoes.restaurando) pedirPermissaoNotificacao();
+            else if ("Notification" in window && Notification.permission === "granted") registrarPushFCM();
             if (querTocando) fadeInAudio();
             else audio.volume = volumeDesejado;
 
@@ -1584,28 +1686,14 @@
             // sem clipe: fica a capa, do jeito que o Leandro pediu
         }
 
-        // NOTIFICAÇÃO NATIVA COM FALLBACK AUTOMÁTICO PARA A LOGO DA RÁDIO (EVITA CAIXA BRANCA)
+        // Notificação local ao trocar de música: só com o app em segundo
+        // plano (com o app aberto o ouvinte já está vendo a capa/clipe).
+        // Funciona sem servidor; a tag faz uma substituir a outra.
         function enviarNotificacaoNativa(nomeMusica, urlCapa) {
-            if ("Notification" in window && Notification.permission === "granted") {
-                try {
-                    let iconeFinal = urlCapa ? urlCapa : 'logo.png';
-                    navigator.serviceWorker.ready.then(function(registration) {
-                        registration.showNotification("🎵 Rádio Top Itatiba 91.5 FM", {
-                            body: "Tocando agora: " + nomeMusica,
-                            icon: iconeFinal,
-                            badge: 'logo.png',
-                            vibrate: [200, 100, 200]
-                        });
-                    }).catch(() => {
-                        new Notification("🎵 Rádio Top Itatiba 91.5 FM", {
-                            body: "Tocando agora: " + nomeMusica,
-                            icon: iconeFinal
-                        });
-                    });
-                } catch (e) {
-                    console.log("Erro ao disparar notificação nativa", e);
-                }
-            }
+            if (document.visibilityState !== "hidden") return;
+            if (!querTocando) return;
+            if (!nomeMusica || /vinheta|comercial|hora certa|radio top|top itatiba|intervalo|propaganda/i.test(nomeMusica)) return;
+            mostrarNotificacao("🎵 Rádio Top Itatiba 91.5 FM", "Tocando agora: " + nomeMusica, urlCapa || "logo.png", "top-musica");
         }
 
         function adicionarAoHistorico(nomeMusica) {
@@ -1656,7 +1744,7 @@
                             document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
                             if('mediaSession' in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:nomeMusica,artist:'Rádio Top 91.5 FM',album:'Ao Vivo',artwork:[{src:capa,sizes:'512x512',type:'image/jpeg'}]}); }
                             enviarNotificacaoNativa(nomeMusica,capa);
-                        }).catch(()=>{ document.getElementById('capa-album-tv').src='logo.png'; });
+                        }).catch(()=>{ document.getElementById('capa-album-tv').src='logo.png'; enviarNotificacaoNativa(nomeMusica,'logo.png'); });
                     }
                 }
             };

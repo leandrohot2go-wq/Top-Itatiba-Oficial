@@ -14,10 +14,27 @@ firebase.initializeApp({
 const messaging = firebase.messaging();
 
 messaging.onBackgroundMessage((payload) => {
-  const notificationTitle = payload.notification.title;
+  const n = payload.notification || payload.data || {};
+  const notificationTitle = n.title || '📻 Rádio Top Itatiba';
   const notificationOptions = {
-    body: payload.notification.body,
-    icon: 'top1.png'
+    body: n.body || '',
+    icon: 'logo.png',
+    badge: 'logo.png',
+    tag: 'top-aviso',
+    renotify: true,
+    data: { url: './' }
   };
   self.registration.showNotification(notificationTitle, notificationOptions);
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const destino = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
+      for (const c of lista) {
+        if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+      }
+      return clients.openWindow(destino);
+    })
+  );
 });
