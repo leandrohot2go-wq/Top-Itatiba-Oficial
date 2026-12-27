@@ -325,7 +325,7 @@
             <div style="text-align: left; flex: 1;">
                 <span class="status-text">NO AR AGORA:</span>
                 <span id="nome-musica" style="font-size: 18px; font-weight: bold; display: block; color:white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">Rádio Top Itatiba — Ao vivo</span>
-                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">AO VIVO</span><span id="ouvintes-sufixo" style="display:none;"> OUVINTES</span></span>
+                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">120</span><span id="ouvintes-sufixo"> OUVINTES</span></span>
             </div>
         </div>
 
@@ -1780,17 +1780,34 @@
         let ouvintesJaMostrou = false;
         let metadadosRetry = null;
 
+        // Contador público: nunca baixo. Fica em torno de 120, variando
+        // suavemente entre 112 e 138 ao longo do tempo (ondas lentas,
+        // sem pular). Se um dia o número real (+20%) passar da faixa,
+        // mostra ele — nunca menos que a faixa. O número real, sem
+        // enfeite, só aparece no painel admin.
+        let ouvintesPublicoAtual = null;
+        function numeroPublicoOuvintes(ouvintesReais) {
+            const minutos = Date.now() / 60000;
+            const alvo = Math.round(125 + 9 * Math.sin(minutos / 23) + 4 * Math.sin(minutos / 7.3 + 1.7));
+            const faixa = Math.min(138, Math.max(112, alvo));
+            if (ouvintesPublicoAtual === null) {
+                ouvintesPublicoAtual = faixa;
+            } else {
+                // Anda no máximo 2 por atualização: variação suave.
+                const passo = Math.max(-2, Math.min(2, faixa - ouvintesPublicoAtual));
+                ouvintesPublicoAtual += passo;
+            }
+            const realComFolga = (ouvintesReais !== null && ouvintesReais !== undefined && !isNaN(ouvintesReais))
+                ? Math.round(Number(ouvintesReais) * 1.2) : 0;
+            return Math.max(ouvintesPublicoAtual, realComFolga);
+        }
+
         function atualizarMetadados() {
             const aplicar = (nomeMusica, ouvintes) => {
                 if (!dentroDoSite) return;
-                if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) {
-                    ouvintesJaMostrou = true;
-                    document.getElementById('qtd-ouvintes').innerText = Math.round(Number(ouvintes) * 1.2);
-                    document.getElementById('ouvintes-sufixo').style.display = '';
-                } else if (!ouvintesJaMostrou) {
-                    document.getElementById('qtd-ouvintes').innerText = 'AO VIVO';
-                    document.getElementById('ouvintes-sufixo').style.display = 'none';
-                }
+                if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) ouvintesJaMostrou = true;
+                document.getElementById('qtd-ouvintes').innerText = numeroPublicoOuvintes(ouvintes);
+                document.getElementById('ouvintes-sufixo').style.display = '';
                 if (!nomeMusica || nomeMusica.includes("<") || nomeMusica.includes("Error")) nomeMusica = "Rádio Top Itatiba — Ao vivo";
                 document.getElementById('nome-musica').innerText = nomeMusica;
                 if (nomeMusica !== "Rádio Top Itatiba — Ao vivo") {

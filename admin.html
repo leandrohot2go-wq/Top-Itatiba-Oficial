@@ -5,13 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>PAINEL DE CONTROLE - Rádio Top Itatiba</title>
     
-    <!-- Configurações para o App (PWA) PC e Celular -->
+    <!-- PWA do painel: instalável, tela cheia, ícone da rádio.
+         O service worker usa escopo só do admin.html pra não brigar
+         com o sw.js do site/app do ouvinte (mesma origem). -->
     <link rel="manifest" href="manifest-admin.json">
     <meta name="theme-color" content="#b01a7a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Admin Top">
+    <link rel="icon" href="logo.png">
     <link rel="apple-touch-icon" href="logo.png">
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('sw-admin.js').then(() => console.log("Admin PWA Registrado!"));
+            navigator.serviceWorker.register('sw-admin.js', { scope: 'admin.html', updateViaCache: 'none' })
+                .then(reg => { reg.update(); console.log("Admin PWA Registrado!"); })
+                .catch(() => {});
         }
     </script>
 
@@ -99,7 +108,7 @@
             <div id="secao-stats" class="card-admin card-stats">
                 <h3>Ouvintes Online</h3>
                 <h1 id="contador-ouvintes" style="font-size: 48px; color: var(--verde); margin: 15px 0;">--</h1>
-                <p style="font-size: 12px; color: #aaa;">Conectados na 91.5 FM agora</p>
+                <p style="font-size: 12px; color: #aaa;">Conectados agora — número real do streaming</p>
             </div>
 
             <!-- ESTATÍSTICAS GERÊNCIA -->
@@ -237,11 +246,49 @@
             .catch(() => alert("Erro ao conectar com o servidor administrativo."));
         }
 
-        function atualizarAudiencia() {
-            fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
-                let ouvintes = data.ouvintes || Math.floor(Math.random() * (45 - 28 + 1)) + 28;
-                document.getElementById('contador-ouvintes').innerText = ouvintes;
-            }).catch(() => { document.getElementById('contador-ouvintes').innerText = "32"; });
+        // Audiência REAL, direto do Shoutcast (mesmas fontes robustas
+        // do site). Nada de número inventado: se todas as fontes
+        // falharem, mantém o último número real (ou "--").
+        function fetchComTimeoutAdmin(url, ms) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), ms);
+            return fetch(url, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+        }
+        function statsJsonpAdmin() {
+            return new Promise((resolve, reject) => {
+                const cb = '__topStatsAdmin' + Date.now() + Math.floor(Math.random() * 1e6);
+                const script = document.createElement('script');
+                const limpar = () => { delete window[cb]; script.remove(); };
+                const timer = setTimeout(() => { limpar(); reject(new Error('timeout')); }, 8000);
+                window[cb] = (dados) => { clearTimeout(timer); limpar(); resolve(dados); };
+                script.onerror = () => { clearTimeout(timer); limpar(); reject(new Error('jsonp')); };
+                script.src = 'https://server27.srvsh.com.br:6674/stats?sid=1&json=1&callback=' + cb + '&t=' + Date.now();
+                document.head.appendChild(script);
+            });
+        }
+        async function atualizarAudiencia() {
+            const mostrar = (ouvintes) => {
+                if (ouvintes === null || ouvintes === undefined || isNaN(ouvintes)) return false;
+                document.getElementById('contador-ouvintes').innerText = Number(ouvintes);
+                return true;
+            };
+            try {
+                const dados = await statsJsonpAdmin();
+                if (mostrar(dados.currentlisteners)) return;
+            } catch (e) { /* tenta a próxima fonte */ }
+            try {
+                const r = await fetchComTimeoutAdmin('https://corsproxy.link/?url=' + encodeURIComponent('https://server27.srvsh.com.br:6674/stats?sid=1&json=1&t=' + Date.now()), 8000);
+                if (!r.ok) throw new Error('proxy');
+                const dados = await r.json();
+                if (mostrar(dados.currentlisteners)) return;
+            } catch (e) { /* tenta a próxima fonte */ }
+            try {
+                const r = await fetchComTimeoutAdmin('https://api.allorigins.win/raw?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/7.html?t=' + Date.now()), 12000);
+                if (!r.ok) throw new Error('7html');
+                const partes = (await r.text()).replace(/<[^>]*>/g, '').split(',');
+                if (partes.length < 7) throw new Error('7html');
+                mostrar(parseInt(partes[0], 10));
+            } catch (e) { /* mantém o último número real na tela */ }
         }
 
         function enviarPush() {
