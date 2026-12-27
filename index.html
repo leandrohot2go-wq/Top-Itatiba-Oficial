@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="google-site-verification" content="sNVMg_J8ppGagpGgbVNzwkEAia307XEJgFhjRFnT3fY" />
-    <link rel="icon" type="image/jpeg" href="top1.jpg">
+    <link rel="icon" type="image/jpeg" href="logo.png">
     <title>Rádio Top Itatiba FM - 91.5</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js"></script>
 
     <style>
         :root { --azul-escuro: #0a0e27; --magenta: #b01a7a; --roxo-neon: #aa00ff; --dourado: #f3b644; --fundo-neon: #050816; --verde-whatsapp: #00ff55; --vermelho-no-ar: #ff0000; }
-        body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background-color: var(--fundo-neon); color: #eee; scroll-behavior: smooth; overflow-x: hidden; transition: background 1s ease; }
+        body { padding-bottom: 90px;  font-family: 'Segoe UI', Arial, sans-serif; margin: 0; background-color: var(--fundo-neon); color: #eee; scroll-behavior: smooth; overflow-x: hidden; transition: background 1s ease; }
 
         /* GERAL & ANIMAÇÕES */
         .firework { position: fixed; width: 4px; height: 4px; border-radius: 50%; z-index: 9999; pointer-events: none; }
@@ -53,7 +53,7 @@
         .video-embed { position: relative; padding-bottom: 100%; height: 0; overflow: hidden; background: #000; border: 3px solid var(--magenta); box-shadow: 0 0 20px var(--magenta); border-radius: 15px; animation: video-glow 5s infinite alternate; transition: border-color 1s ease, box-shadow 1s ease; }
         @media (min-width: 768px) { .video-embed-container { max-width: 700px; } .video-embed { padding-bottom: 50%; } }
         .bg-blur-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: blur(20px) brightness(0.6); z-index: 1; transition: background-image 0.5s ease; }
-        .capa-tv-img { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); height: 90%; width: auto; aspect-ratio: 1/1; object-fit: cover; z-index: 2; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.3); transition: box-shadow 1s ease; }
+        .capa-tv-img { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); height:90%; width:90%; object-fit:contain; z-index:2; border-radius:10px; }
         @keyframes video-glow { 0% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } 25% { box-shadow: 0 0 20px var(--roxo-neon); border-color: var(--roxo-neon); } 50% { box-shadow: 0 0 20px var(--dourado); border-color: var(--dourado); } 75% { box-shadow: 0 0 20px var(--verde-whatsapp); border-color: var(--verde-whatsapp); } 100% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } }
 
         .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; background: #000; border-radius: 15px; border: 2px solid #333; }
@@ -93,7 +93,7 @@
 
         /* CARDS & LAYOUT */
         .container { max-width: 1200px; margin: 40px auto; padding: 0 20px; }
-        .section-title { border-left: 5px solid var(--magenta); padding-left: 15px; margin: 40px 0 20px; font-size: 26px; color: #fff; text-transform: uppercase; text-shadow: 0 0 10px var(--magenta); }
+        .section-title { border-left:5px solid var(--magenta); padding-left:15px; margin:40px 0 20px; font-size:26px; color:#fff; text-transform:uppercase; text-shadow:0 0 10px var(--magenta); overflow-wrap:break-word; word-break:break-word; line-height:1.3; }
         .prog-lista { display: flex; flex-direction: column; gap: 15px; margin-bottom: 40px; }
         .prog-card { display: flex; align-items: center; background: linear-gradient(90deg, #1a1a2e 0%, #111 100%); border-right: 4px solid var(--magenta); border-radius: 10px; padding: 15px; border: 1px solid #333; position: relative; transition: all 0.3s ease; animation: slideCard 0.6s ease-out; }
         .prog-card:hover { transform: translateX(10px); background: #222; border-color: var(--dourado); box-shadow: -5px 0 15px rgba(176, 26, 122, 0.4); }
@@ -143,7 +143,7 @@
         @keyframes fadeInMsg { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
         .chat-user { color: var(--dourado); font-weight: bold; margin-right: 5px; }
 
-        .whatsapp-float { position: fixed; width: 60px; height: 60px; bottom: 25px; right: 25px; background-color: var(--verde-whatsapp); color: #000; border-radius: 50px; display: flex; align-items: center; justify-content: center; z-index: 10001; animation: pulse-green 2s infinite; text-decoration: none; box-shadow: 0 0 20px rgba(0,255,85,0.4); transition: 0.3s;}
+        .whatsapp-float { position: fixed; width: 52px; height: 52px; bottom: 18px; right: 18px; background-color: var(--verde-whatsapp); color: #000; border-radius: 50px; display: flex; align-items: center; justify-content: center; z-index: 10001; animation: pulse-green 2s infinite; text-decoration: none; box-shadow: 0 0 20px rgba(0,255,85,0.4); transition: 0.3s;}
         .whatsapp-float:hover { transform: scale(1.1); box-shadow: 0 0 40px var(--verde-whatsapp); }
         footer { background: #000; padding: 50px 20px; text-align: center; border-top: 2px solid var(--magenta); }
         .social-icon { width: 45px; margin: 0 10px; filter: drop-shadow(0 0 5px var(--magenta)); transition: 0.3s; vertical-align: middle; }
@@ -154,7 +154,7 @@
         /* SPLASH & MODAL */
         #splash-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(-45deg, #050816, #2e003e, #000000, #1a1a2e); background-size: 400% 400%; animation: gradientBG 10s ease infinite; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20000; transition: opacity 0.6s ease-in-out, visibility 0.6s ease-in-out; text-align: center; }
         .splash-content { display: flex; flex-direction: column; align-items: center; width: 100%; }
-        .splash-logo { width: 220px; height: 220px; border-radius: 50%; border: 4px solid var(--magenta); box-shadow: 0 0 50px var(--magenta); margin-bottom: 30px; object-fit: cover; animation: pulse-beat 1.5s infinite; }
+        .splash-logo { width:220px; height:220px; border-radius:50%; border:4px solid var(--magenta); box-shadow:0 0 50px var(--magenta); margin-bottom:30px; object-fit:contain; background:#0a0e27; animation:pulse-beat 1.5s infinite; }
         @keyframes gradientBG { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
         @keyframes pulse-beat { 0% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } 50% { transform: scale(1.08); box-shadow: 0 0 60px var(--roxo-neon); } 100% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } }
         .btn-entrar-top { position: relative; background: var(--magenta); color: white; padding: 18px 60px; border-radius: 50px; font-size: 20px; font-weight: 900; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 0 30px var(--magenta); text-transform: uppercase; overflow: hidden; letter-spacing: 2px; transition: 0.3s; }
@@ -165,7 +165,7 @@
         .close-modal { position: absolute; top: 15px; right: 20px; color: white; font-size: 30px; cursor: pointer; z-index: 50; font-weight: bold; }
         .modal-header { padding: 30px 20px 10px; text-align: center; border-bottom: 1px solid #333; }
         .modal-header h2 { color: var(--dourado); text-transform: uppercase; margin: 0; letter-spacing: 2px; }
-        .modal-body { padding: 20px; text-align: center; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 350px; }
+        .modal-body { padding-bottom: 90px;  padding: 20px; text-align: center; flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 350px; }
 
         .slide-container { animation: fadeSlide 0.4s ease-in-out; width: 100%; }
         @keyframes fadeSlide { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
@@ -190,7 +190,7 @@
 
         @media (max-width: 600px) { nav { gap: 5px; flex-wrap: wrap; padding: 10px 5px; } nav a { font-size: 10px; padding: 6px 10px; } .ranking-item { flex-direction: column; align-items: flex-start; } .rank-buttons { width: 100%; justify-content: space-between; } }
         
-        .reaction-wrapper { position: fixed; bottom: 100px; right: 25px; z-index: 10000; width: 50px; height: 50px; display: none; }
+        .reaction-wrapper { position: fixed; bottom: 82px; right: 18px; z-index: 10000; width: 50px; height: 50px; display: none; }
         .r-btn { position: absolute; width: 55px; height: 55px; border-radius: 50%; border: 2px solid var(--magenta); background: rgba(10, 14, 39, 0.95); color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 5px 15px rgba(0,0,0,0.5); padding: 0; left: 0; top: 0; }
         .r-btn.main { z-index: 10003; box-shadow: 0 4px 0 var(--roxo-neon), 0 8px 10px rgba(0,0,0,0.5); } .r-btn.main:hover { transform: scale(1.1); box-shadow: 0 0 25px var(--magenta); }
         .r-btn.option { z-index: 10001; opacity: 0; transform: scale(0.5) translateY(0); pointer-events: none; }
@@ -244,7 +244,7 @@
 
     <div id="splash-screen">
         <div class="splash-content">
-            <img src="top1.jpg" alt="Rádio Top" class="splash-logo">
+            <img src="logo.png" alt="Rádio Top" class="splash-logo">
             <h1 style="color: white; margin-bottom: 15px; letter-spacing: 2px;">BEM-VINDO À RADIO TOP ITATIBA!</h1>
             <p style="color: var(--dourado); font-weight: bold; margin-bottom: 25px;">A Conexão que te Move!</p>
             <button class="btn-entrar-top" onclick="iniciarSite()">ENTRAR AGORA</button>
@@ -288,8 +288,8 @@
     
     <div class="video-embed-container">
         <div class="video-embed">
-            <div id="blur-bg" class="bg-blur-layer" style="background-image: url('top1.jpg');"></div>
-            <img id="capa-album-tv" src="top1.jpg" class="capa-tv-img" alt="Capa do Álbum">
+            <div id="blur-bg" class="bg-blur-layer" style="background-image: url('logo.png');"></div>
+            <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum">
         </div>
     </div>
 
@@ -300,12 +300,12 @@
             <div class="album-cover"><div class="bars"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div></div>
             <div style="text-align: left; flex: 1;">
                 <span class="status-text">NO AR AGORA:</span>
-                <span id="nome-musica" style="font-size: 18px; font-weight: bold; display: block; color:white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">Carregando informações...</span>
-                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">...</span> OUVINTES</span>
+                <span id="nome-musica" style="font-size: 18px; font-weight: bold; display: block; color:white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">Rádio Top Itatiba — Ao vivo</span>
+                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">—</span> OUVINTES</span>
             </div>
         </div>
 
-        <audio id="radio-top" crossorigin="anonymous"><source src="https://server27.srvsh.com.br:6674/stream" type="audio/mpeg"></audio>
+        <audio id="radio-top" crossorigin="anonymous"><source src="https://server27.srvsh.com.br:6674/stream" type="audio/aac"></audio>
 
         <div class="glass-controls">
             <button id="btn-player" class="btn-player-modern" onclick="togglePlay()">
@@ -340,7 +340,7 @@
         <!-- SEÇÃO: HISTÓRICO DE MÚSICAS -->
         <h2 class="section-title">📜 ÚLTIMAS MÚSICAS TOCADAS</h2>
         <div class="historico-box" id="historico-lista">
-            <div class="historico-item"><span class="historico-hora">Agora</span><span class="historico-musica">Aguardando início da transmissão...</span></div>
+            <div class="historico-item"><span class="historico-hora">Agora</span><span class="historico-musica">Rádio Top Itatiba ao vivo</span></div>
         </div>
 
         <div id="pedido"></div>
@@ -360,10 +360,10 @@
         <h2 class="section-title">💬 MURAL DE RECADOS</h2>
         <div class="mural-container">
             <!-- CHAT FAKE AO VIVO -->
-            <div id="chat-fake" class="chat-fake-box">
-                <div class="chat-msg"><span class="chat-user">Carlos (Itatiba):</span> Toca aquela do Gusttavo Lima, abraço pra galera! 🚀</div>
-                <div class="chat-msg"><span class="chat-user">Mariana:</span> Rádio Top tá demais hoje, ligadíssima aqui no Bairro San Francisco! 💖</div>
-                <div class="chat-msg"><span class="chat-user">João Pedro:</span> Salve pra turma da oficina, som pesado 91.5! 🎶</div>
+            <div id="chat-fake" class="chat-fake-box"><div class="chat-msg"><span class="chat-user">Rádio Top:</span> Deixe seu recado aqui embaixo! 💬</div>
+                
+                
+                
             </div>
 
             <form id="form-mural">
@@ -822,7 +822,7 @@
             const counter = document.getElementById('slide-counter');
             const item = modalData[modalIndex];
             
-            let img = item.imagem || item.foto || 'top1.jpg';
+            let img = item.imagem || item.foto || 'logo.png';
             let titulo = item.musica || item.titulo || item.nome || 'Informação Top';
             let subtitulo = item.cargo || item.descricao || (item.posicao ? '#' + item.posicao : '');
             let linkAcao = item.link || item.instagram || '#';
@@ -833,16 +833,16 @@
                 html += `<img src="${img}" class="img-slide-rect" style="aspect-ratio: 2/3; object-fit:cover;"><h3 class="slide-title" style="color:var(--dourado);">${titulo}</h3><p class="slide-desc" style="font-size:14px; color:#ccc;">${subtitulo}</p><a href="${linkAcao}" target="_blank" class="btn-slide-action">COMPRAR INGRESSO</a>`;
             
             } else if(currentAction === 'getEquipe') {
-                html += `<img src="${img}" onerror="this.src='top1.jpg'" class="img-slide-circle"><h3 class="slide-title">${titulo}</h3><p class="slide-desc">${subtitulo}</p><a href="${linkAcao}" target="_blank" class="btn-slide-action">VER PERFIL</a>`;
+                html += `<img src="${img}" onerror="this.src='logo.png'" class="img-slide-circle"><h3 class="slide-title">${titulo}</h3><p class="slide-desc">${subtitulo}</p><a href="${linkAcao}" target="_blank" class="btn-slide-action">VER PERFIL</a>`;
             
             } else if (currentAction === 'getTopHits') {
-                html += `<img src="${img}" onerror="this.src='top1.jpg'" class="img-slide-rect"><span style="color:var(--dourado); font-weight:bold; font-size:30px; display:block; margin:10px 0;">${subtitulo}</span><h3 class="slide-title">${titulo}</h3><a href="${linkAcao}" target="_blank" class="btn-slide-action">OUVIR AGORA</a>`;
+                html += `<img src="${img}" onerror="this.src='logo.png'" class="img-slide-rect"><span style="color:var(--dourado); font-weight:bold; font-size:30px; display:block; margin:10px 0;">${subtitulo}</span><h3 class="slide-title">${titulo}</h3><a href="${linkAcao}" target="_blank" class="btn-slide-action">OUVIR AGORA</a>`;
             
             } else if (currentAction === 'getHoroscopo') {
                  html += `<img src="${img}" class="img-slide-circle" style="border-color:var(--dourado);"><h3 class="slide-title" style="color:var(--dourado);">${titulo}</h3><p class="slide-desc" style="font-size:16px; color:#fff;">${subtitulo}</p>`;
             
             } else {
-                html += `<img src="${img}" onerror="this.src='top1.jpg'" class="img-slide-rect"><h3 class="slide-title">${titulo}</h3><p class="slide-desc">${subtitulo}</p><a href="${linkAcao}" target="_blank" class="btn-slide-action">QUERO PARTICIPAR</a>`;
+                html += `<img src="${img}" onerror="this.src='logo.png'" class="img-slide-rect"><h3 class="slide-title">${titulo}</h3><p class="slide-desc">${subtitulo}</p><a href="${linkAcao}" target="_blank" class="btn-slide-action">QUERO PARTICIPAR</a>`;
             }
             html += '</div>';
             modalBody.innerHTML = html;
@@ -900,7 +900,7 @@
             fetch(urlGoogle + "?action=getAnuncios").then(r => r.json()).then(data => {
                 const track = document.getElementById('track-parceiros');
                 if (data && data.length > 0) {
-                    let html = ""; data.forEach(item => { html += `<div class="card-anuncio"><a href="${item.link}" target="_blank"><img src="${item.imagem}" alt="${item.nome}"><div style="padding:15px; color:var(--dourado); text-align: center;"><h3>${item.nome}</h3></div></a></div>`; });
+                    let html=""; const vistos=new Set(); data.forEach(item=>{ let nome=(item.nome||"").trim(); if(nome.toUpperCase()==="ANUCIO") nome="ANÚNCIO"; const chave=nome.toLowerCase()+"|"+item.imagem; if(vistos.has(chave)) return; vistos.add(chave); html+=`<div class="card-anuncio"><a href="${item.link||"#"}" target="_blank"><img src="${item.imagem}" alt="${nome}"><div style="padding:15px;color:var(--dourado);text-align:center;"><h3>${nome}</h3></div></a></div>`; });
                     track.innerHTML = html + html; 
                 } else { track.innerHTML = '<p style="text-align:center; color:#888; width:100%;">Seja um parceiro!</p>'; }
             }).catch(() => {});
@@ -1012,7 +1012,7 @@
             chatBox.appendChild(div);
             chatBox.scrollTop = chatBox.scrollHeight;
         }
-        setInterval(adicionarMensagemFake, 12000);
+        /* recados automáticos removidos */
 
         function gerarStory() {
             const modal = document.getElementById('modal-container');
@@ -1045,14 +1045,14 @@
 
             const imgLogo = new Image();
             imgLogo.crossOrigin = "Anonymous";
-            imgLogo.src = 'top1.jpg';
+            imgLogo.src = 'logo.png';
 
             imgCapa.onload = function() {
                 desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
             };
 
             imgCapa.onerror = function() {
-                imgCapa.src = 'top1.jpg';
+                imgCapa.src = 'logo.png';
                 imgCapa.onload = function() {
                     desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
                 };
@@ -1171,12 +1171,12 @@
         function enviarNotificacaoNativa(nomeMusica, urlCapa) {
             if ("Notification" in window && Notification.permission === "granted") {
                 try {
-                    let iconeFinal = urlCapa ? urlCapa : 'top1.jpg';
+                    let iconeFinal = urlCapa ? urlCapa : 'logo.png';
                     navigator.serviceWorker.ready.then(function(registration) {
                         registration.showNotification("🎵 Rádio Top Itatiba 91.5 FM", {
                             body: "Tocando agora: " + nomeMusica,
                             icon: iconeFinal,
-                            badge: 'top1.jpg',
+                            badge: 'logo.png',
                             vibrate: [200, 100, 200]
                         });
                     }).catch(() => {
@@ -1209,76 +1209,39 @@
         }
 
         function atualizarMetadados() {
-            if (!isPlaying) return; 
-
-            const proxyUrl = "https://api.allorigins.win/get?url=" + encodeURIComponent("http://server27.srvsh.com.br:6674/currentsong?sid=1&t=" + new Date().getTime());
-            
-            fetch(proxyUrl).then(r => r.json()).then(response => {
-                let data = response.contents || "";
-                let nomeMusica = data.trim();
-                
-                if (nomeMusica.includes("<!DOCTYPE") || nomeMusica.includes("<html") || nomeMusica.includes("Error") || nomeMusica === "") {
-                    nomeMusica = "Rádio Top Itatiba"; 
+            const aplicar = (nomeMusica, ouvintes) => {
+                if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) {
+                    document.getElementById('qtd-ouvintes').innerText = ouvintes;
                 }
-
+                if (!nomeMusica || nomeMusica.includes("<") || nomeMusica.includes("Error")) nomeMusica = "Rádio Top Itatiba — Ao vivo";
                 document.getElementById('nome-musica').innerText = nomeMusica;
-                document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
-
-                if (nomeMusica !== "Rádio Top Itatiba" && nomeMusica !== ultimaMusicaBuscada) {
-                    ultimaMusicaBuscada = nomeMusica;
-                    adicionarAoHistorico(nomeMusica);
-
-                    // --- ENVIO AUTOMÁTICO PARA A PLANILHA ---
-                    fetch(urlGoogle, {
-                        method: 'POST',
-                        mode: 'no-cors',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ action: "registrar_musica", musica: nomeMusica })
-                    }).catch(e => console.log("Erro ao salvar no histórico"));
-                    // ----------------------------------------
-                    
-                    // BUSCA A CAPA COM FALLBACK OBRIGATÓRIO PARA 'top1.jpg' (BLINDAGEM PARA BLUETOOTH E NOTIFICAÇÃO)
-                    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(nomeMusica)}&media=music&limit=1`)
-                    .then(res => res.json())
-                    .then(dadosItunes => {
-                        let urlCapa = (dadosItunes.results && dadosItunes.results.length > 0) 
-                                      ? dadosItunes.results[0].artworkUrl100.replace('100x100bb', '500x500bb') 
-                                      : 'top1.jpg';
-
-                        // Atualiza site visualmente
-                        document.getElementById('capa-album-tv').src = urlCapa;
-                        document.getElementById('blur-bg').style.backgroundImage = `url('${urlCapa}')`;
-                        
-                        // Garante que o Bluetooth do carro receba uma imagem válida e estável
-                        if ('mediaSession' in navigator) {
-                            navigator.mediaSession.metadata = new MediaMetadata({
-                                title: nomeMusica,
-                                artist: 'Rádio Top 91.5 FM',
-                                album: 'Ao Vivo',
-                                artwork: [{ src: urlCapa, sizes: '512x512', type: 'image/jpeg' }]
-                            });
-                        }
-                        
-                        // Dispara a Notificação Nativa com ícone seguro
-                        enviarNotificacaoNativa(nomeMusica, urlCapa);
-                    })
-                    .catch(() => {
-                        // Fallback absoluto em caso de queda de rede na busca
-                        let urlCapaFallback = 'top1.jpg';
-                        document.getElementById('capa-album-tv').src = urlCapaFallback;
-                        
-                        if ('mediaSession' in navigator) {
-                            navigator.mediaSession.metadata = new MediaMetadata({
-                                title: nomeMusica,
-                                artist: 'Rádio Top 91.5 FM',
-                                album: 'Ao Vivo',
-                                artwork: [{ src: urlCapaFallback, sizes: '512x512', type: 'image/jpeg' }]
-                            });
-                        }
-                        enviarNotificacaoNativa(nomeMusica, urlCapaFallback);
-                    });
+                if (nomeMusica !== "Rádio Top Itatiba — Ao vivo") {
+                    document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
+                    if (nomeMusica !== ultimaMusicaBuscada) {
+                        ultimaMusicaBuscada = nomeMusica;
+                        adicionarAoHistorico(nomeMusica);
+                        fetch(urlGoogle, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'},
+                            body: JSON.stringify({ action:"registrar_musica", musica:nomeMusica }) }).catch(()=>{});
+                        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(nomeMusica)}&media=music&limit=1`)
+                        .then(r=>r.json()).then(d=>{
+                            let capa=(d.results&&d.results.length)?d.results[0].artworkUrl100.replace('100x100bb','500x500bb'):'logo.png';
+                            document.getElementById('capa-album-tv').src=capa;
+                            document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
+                            if('mediaSession' in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:nomeMusica,artist:'Rádio Top 91.5 FM',album:'Ao Vivo',artwork:[{src:capa,sizes:'512x512',type:'image/jpeg'}]}); }
+                            enviarNotificacaoNativa(nomeMusica,capa);
+                        }).catch(()=>{ document.getElementById('capa-album-tv').src='logo.png'; });
+                    }
                 }
-            }).catch(e => console.log("Erro ao atualizar metadados"));
+            };
+            const statsUrl="https://api.allorigins.win/get?url="+encodeURIComponent("http://server27.srvsh.com.br:6674/stats?sid=1&json=1&t="+Date.now());
+            fetch(statsUrl).then(r=>r.json()).then(resp=>{
+                const dados=JSON.parse(resp.contents||"{}");
+                aplicar((dados.songtitle||"").trim(), dados.currentlisteners);
+            }).catch(()=>{
+                const songUrl="https://api.allorigins.win/get?url="+encodeURIComponent("http://server27.srvsh.com.br:6674/currentsong?sid=1&t="+Date.now());
+                fetch(songUrl).then(r=>r.json()).then(resp=>aplicar((resp.contents||"").trim(),null))
+                .catch(()=>aplicar("",null));
+            });
         }
 
         function atualizarProgramacao() {
