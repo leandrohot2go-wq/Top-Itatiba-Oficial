@@ -1,33 +1,66 @@
-// Nome do cache (pode ser qualquer nome)
-const cacheName = 'top-itatiba-v1';
+// Rádio Top Itatiba — Service Worker v2
+// v2: HTML sempre da rede (sem cache velho no celular), cache só de
+// arquivos do próprio site, e nunca intercepta streaming/APIs externas.
+const cacheName = 'top-itatiba-v2';
 
-// Arquivos que o App deve "guardar" para abrir rápido
 const staticAssets = [
-  './',
-  './index.html',
   './top1.jpg',
-  './banner.jpg'
+  './banner.jpg',
+  './logo.png'
 ];
 
-// Instala o Service Worker e guarda os arquivos no cache
-self.addEventListener('install', async event => {
-  const cache = await caches.open(cacheName);
-  await cache.addAll(staticAssets);
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(cacheName)
+      .then(cache => cache.addAll(staticAssets))
+      .then(() => self.skipWaiting())
+  );
 });
 
-// Responde às requisições (faz o App carregar mesmo com internet instável)
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(k => k !== cacheName).map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
 self.addEventListener('fetch', event => {
   const req = event.request;
-  event.respondWith(networkFirst(req));
-});
+  const url = new URL(req.url);
 
-async function networkFirst(req) {
-  const cache = await caches.open(cacheName);
-  try {
-    const res = await fetch(req);
-    cache.put(req, res.clone());
-    return res;
-  } catch (error) {
-    return await cache.match(req);
+  // Só mexe em GET do próprio site. Streaming, YouTube, Invidious,
+  // planilha e qualquer API externa passam direto, sem interferência.
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (req.headers.has('range')) return;
+
+  const isHTML = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
+
+  if (isHTML) {
+    // Network-first de verdade: ignora o cache HTTP (GitHub Pages manda
+    // max-age=600, que segurava a versão velha no celular por até 10 min).
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then(res => {
+          const copia = res.clone();
+          caches.open(cacheName).then(cache => cache.put(req, copia)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
   }
-}
+
+  // Imagens/arquivos do site: rede primeiro, cache como reserva offline.
+  event.respondWith(
+    fetch(req)
+      .then(res => {
+        if (res.ok) {
+          const copia = res.clone();
+          caches.open(cacheName).then(cache => cache.put(req, copia)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
+  );
+});
