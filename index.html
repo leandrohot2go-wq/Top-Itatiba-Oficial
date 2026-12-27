@@ -360,10 +360,10 @@
         <h2 class="section-title">💬 MURAL DE RECADOS</h2>
         <div class="mural-container">
             <!-- CHAT FAKE AO VIVO -->
-            <div id="chat-fake" class="chat-fake-box"><div class="chat-msg"><span class="chat-user">Rádio Top:</span> Deixe seu recado aqui embaixo! 💬</div>
-                
-                
-                
+            <div id="chat-fake" class="chat-fake-box">
+                <div class="chat-msg"><span class="chat-user">Carlos (Itatiba):</span> Toca aquela do Gusttavo Lima, abraço pra galera! 🚀</div>
+                <div class="chat-msg"><span class="chat-user">Mariana:</span> Rádio Top tá demais hoje, ligadíssima aqui no Bairro San Francisco! 💖</div>
+                <div class="chat-msg"><span class="chat-user">João Pedro:</span> Salve pra turma da oficina, som pesado 91.5! 🎶</div>
             </div>
 
             <form id="form-mural">
@@ -1012,7 +1012,7 @@
             chatBox.appendChild(div);
             chatBox.scrollTop = chatBox.scrollHeight;
         }
-        /* recados automáticos removidos */
+        setInterval(adicionarMensagemFake, 12000);
 
         function gerarStory() {
             const modal = document.getElementById('modal-container');
