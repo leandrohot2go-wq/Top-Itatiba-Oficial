@@ -514,12 +514,12 @@
         // Salva ao ir pra segundo plano/fechar — nunca reinicializa ao voltar.
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'hidden') salvarSessao();
-            else if (dentroDoSite) atualizarMetadados(); // só refresca música/ouvintes
+            else if (dentroDoSite) { atualizarMetadados(); destravarClipeAoVoltar(); }
         });
         window.addEventListener('pagehide', salvarSessao);
         window.addEventListener('pageshow', (e) => {
-            // bfcache: página intacta, só atualiza os metadados.
-            if (e.persisted && dentroDoSite) atualizarMetadados();
+            // bfcache: página intacta, atualiza os metadados e destrava o clipe.
+            if (e.persisted && dentroDoSite) { atualizarMetadados(); destravarClipeAoVoltar(); }
         });
         let salvarRolagemTimer = null;
         window.addEventListener('scroll', () => {
@@ -1563,6 +1563,28 @@
         let clipeBuscaSeq = 0;
         const clipeCache = {};
         const clipeTentativas = {};
+        // Estado reportado pelo player do YouTube (via postMessage): serve
+        // pra saber se o clipe congelou ao voltar do segundo plano.
+        let clipeEstadoYT = null;      // 1 tocando, 2 pausado, 3 carregando...
+        let clipeTempoYT = 0;          // currentTime do clipe
+        let clipeDestravarSeq = 0;
+        window.addEventListener('message', (e) => {
+            if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(e.origin || "")) return;
+            let dados = e.data;
+            try { if (typeof dados === 'string') dados = JSON.parse(dados); } catch (err) { return; }
+            if (!dados) return;
+            const info = dados.info || {};
+            if (typeof info.playerState === 'number') clipeEstadoYT = info.playerState;
+            if (dados.event === 'onStateChange' && typeof info === 'number') clipeEstadoYT = info;
+            if (typeof info.currentTime === 'number') clipeTempoYT = info.currentTime;
+        });
+        function comandoClipe(func) {
+            const iframe = document.getElementById('clipe-tv');
+            if (!iframe || !iframe.contentWindow) return;
+            try {
+                iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: [] }), '*');
+            } catch (e) {}
+        }
         let invidiousInstancias = null;
 
         function fetchComTimeout(url, ms) {
@@ -1581,20 +1603,62 @@
             iframe.classList.remove('ativo');
             if (iframe.getAttribute('src')) iframe.removeAttribute('src');
             clipeVideoIdAtual = "";
+            clipeEstadoYT = null;
+            clipeTempoYT = 0;
+            clipeDestravarSeq++; // cancela qualquer destravamento pendente
         }
 
-        function mostrarClipe(videoId, nomeMusica, seq) {
+        function mostrarClipe(videoId, nomeMusica, seq, forcar) {
             const iframe = document.getElementById('clipe-tv');
             if (!iframe || seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return;
-            if (videoId === clipeVideoIdAtual && iframe.classList.contains('ativo')) return;
+            if (!forcar && videoId === clipeVideoIdAtual && iframe.classList.contains('ativo')) return;
             clipeVideoIdAtual = videoId;
+            clipeEstadoYT = null;
+            clipeTempoYT = 0;
+            if (forcar) iframe.classList.remove('ativo'); // capa aparece enquanto recarrega
             // Mudo e em loop: é imagem em movimento, o som é o da rádio.
+            // enablejsapi permite mandar play e ler o estado via postMessage.
             iframe.onload = function() {
-                if (seq === clipeBuscaSeq && nomeMusica === clipeMusicaAtual) iframe.classList.add('ativo');
+                if (seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return;
+                iframe.classList.add('ativo');
+                try {
+                    iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'clipe-tv', channel: 'widget' }), '*');
+                } catch (e) {}
             };
             iframe.src = "https://www.youtube-nocookie.com/embed/" + videoId +
                 "?autoplay=1&mute=1&controls=0&loop=1&playlist=" + videoId +
-                "&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0";
+                "&playsinline=1&modestbranding=1&rel=0&iv_load_policy=3&disablekb=1&fs=0&enablejsapi=1" +
+                (/^https?:$/.test(location.protocol) ? "&origin=" + encodeURIComponent(location.origin) : "");
+        }
+
+        // Ao voltar do segundo plano o YouTube costuma deixar o clipe
+        // congelado (o navegador suspende o iframe). Primeiro manda play
+        // pela API; se o tempo do vídeo não avançar, recarrega o iframe
+        // do mesmo clipe — é o que destrava de verdade no celular.
+        function destravarClipeAoVoltar() {
+            if (!dentroDoSite || document.visibilityState !== 'visible') return;
+            const iframe = document.getElementById('clipe-tv');
+            if (!iframe || !clipeVideoIdAtual || !iframe.getAttribute('src')) return;
+            const musica = clipeMusicaAtual;
+            const videoId = clipeVideoIdAtual;
+            const seq = ++clipeDestravarSeq;
+            const tempoAoVoltar = clipeTempoYT;
+            comandoClipe('mute');
+            comandoClipe('playVideo');
+            const conferir = (tentativa) => {
+                setTimeout(() => {
+                    if (seq !== clipeDestravarSeq) return; // outra volta assumiu
+                    if (!dentroDoSite || document.visibilityState !== 'visible') return;
+                    // Música trocou enquanto estava fora: atualizarMetadados
+                    // já busca o clipe novo, não recarrega o velho.
+                    if (clipeMusicaAtual !== musica || clipeVideoIdAtual !== videoId) return;
+                    const avancou = Math.abs(clipeTempoYT - tempoAoVoltar) > 0.3; // loop pode zerar o tempo
+                    if (clipeEstadoYT === 1 && avancou) return; // tocando, destravou
+                    if (clipeEstadoYT === 3 && tentativa < 1) { conferir(tentativa + 1); return; } // carregando, espera mais um pouco
+                    mostrarClipe(videoId, musica, clipeBuscaSeq, true);
+                }, 1800);
+            };
+            conferir(0);
         }
 
         async function listarInstanciasInvidious() {
