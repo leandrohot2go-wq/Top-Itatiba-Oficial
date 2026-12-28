@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
+  <title id="title">Admin Top Itatiba</title>
+  <desc id="desc">Ícone do painel administrativo da Rádio Top Itatiba</desc>
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="78%">
+      <stop offset="0%" stop-color="#2b0750"/>
+      <stop offset="52%" stop-color="#12082e"/>
+      <stop offset="100%" stop-color="#050816"/>
+    </radialGradient>
+    <linearGradient id="neon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00d4ff"/>
+      <stop offset="38%" stop-color="#9d00ff"/>
+      <stop offset="72%" stop-color="#ff1493"/>
+      <stop offset="100%" stop-color="#f3b644"/>
+    </linearGradient>
+    <linearGradient id="topText" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00e5ff"/>
+      <stop offset="45%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#ff4fc3"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#9d00ff"/>
+      <stop offset="100%" stop-color="#e91e8c"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Fundo completo para funcionar também como ícone maskable. -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="74" cy="84" r="92" fill="#9d00ff" opacity="0.16"/>
+  <circle cx="448" cy="438" r="118" fill="#e91e8c" opacity="0.15"/>
+  <circle cx="430" cy="78" r="5" fill="#f3b644"/>
+  <circle cx="82" cy="420" r="4" fill="#00d4ff"/>
+  <circle cx="104" cy="132" r="3" fill="#ffffff" opacity="0.8"/>
+  <circle cx="414" cy="356" r="3" fill="#ffffff" opacity="0.7"/>
+
+  <!-- Emblema central dentro da área segura de ícones adaptáveis. -->
+  <g filter="url(#glow)">
+    <circle cx="256" cy="242" r="154" fill="#070b24" fill-opacity="0.88" stroke="url(#neon)" stroke-width="11"/>
+    <circle cx="256" cy="242" r="136" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="2"/>
+  </g>
+
+  <!-- Ondas de rádio -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M218 151a54 54 0 0 1 76 0" stroke="#00d4ff" stroke-width="9"/>
+    <path d="M196 132a86 86 0 0 1 120 0" stroke="#ff4fc3" stroke-width="8" opacity="0.9"/>
+    <circle cx="256" cy="164" r="10" fill="#f3b644" stroke="none"/>
+  </g>
+
+  <text x="256" y="274" text-anchor="middle"
+        font-family="Arial Black, Arial, Helvetica, sans-serif"
+        font-size="94" font-weight="900" letter-spacing="3"
+        fill="url(#topText)">TOP</text>
+  <text x="259" y="324" text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="35" font-weight="800" letter-spacing="9"
+        fill="#ffffff">ITATIBA</text>
+  <text x="256" y="354" text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="19" font-weight="700" letter-spacing="5"
+        fill="#f3b644">91.5 FM</text>
+
+  <!-- Identificação do painel -->
+  <g filter="url(#glow)">
+    <rect x="166" y="382" width="180" height="54" rx="27" fill="url(#badge)"/>
+    <rect x="166" y="382" width="180" height="54" rx="27" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="2"/>
+  </g>
+  <text x="256" y="418" text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-size="27" font-weight="900" letter-spacing="5"
+        fill="#ffffff">ADMIN</text>
+</svg>
