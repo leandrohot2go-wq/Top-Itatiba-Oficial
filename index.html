@@ -1527,9 +1527,11 @@
             } catch (e) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
         }
         function periodoDoDia(hora) {
-            if (hora >= 5 && hora < 7.5) return 'amanhecer';
-            if (hora >= 7.5 && hora < 17) return 'dia';
-            if (hora >= 17 && hora < 19.5) return 'entardecer';
+            // Itatiba no verão: sol nasce ~5h22 e se põe ~18h55 — de manhã
+            // cedo já é dia claro e o entardecer só começa perto das 18h.
+            if (hora >= 5 && hora < 6.5) return 'amanhecer';
+            if (hora >= 6.5 && hora < 18) return 'dia';
+            if (hora >= 18 && hora < 19.5) return 'entardecer';
             return 'noite';
         }
         function efeitoDoClima(codigo, temp) {
@@ -1558,19 +1560,19 @@
         function coresDoCeu() {
             const p = cidadeClima.periodo, e = cidadeClima.efeito;
             let cores = {
-                amanhecer: ['#2b3a6b', '#7a4a7e', '#e88ca0', '#f7c873'],
-                dia: ['#2f7fd0', '#5aa9e6', '#9fd3f2', '#d8f0fb'],
+                amanhecer: ['#4a5f9e', '#9a6a9e', '#f0a8b8', '#ffd98a'],
+                dia: ['#3a9be0', '#6fc0f2', '#aee0fa', '#e8f8ff'],
                 entardecer: ['#2a2356', '#6d2a6e', '#c94f7c', '#f2a65a'],
                 noite: ['#030612', '#0a1030', '#141b45', '#241a4d']
             }[p];
             if (e === 'chuva') cores = (p === 'noite' || p === 'entardecer')
                 ? ['#0a0f22', '#16203c', '#24304f', '#2e3a55']
-                : ['#4a5a72', '#66788f', '#8a9bb0', '#aebccb'];
+                : ['#6b7f99', '#8a9db4', '#aebfd2', '#d3dfea'];
             else if (e === 'neblina' || e === 'frio') cores = (p === 'noite')
                 ? ['#060b1e', '#101a38', '#1c2a52', '#2a3c66']
-                : ['#5f7ba6', '#87a3c4', '#b3c6dc', '#dbe7f2'];
-            else if (e === 'calor' && p === 'dia') cores = ['#1f6fd6', '#4da3ec', '#8fd0f7', '#ffe3a3'];
-            else if (e === 'nublado' && p === 'dia') cores = ['#4a7fb5', '#74a3cc', '#a8c6e0', '#d5e6f2'];
+                : ['#7d9cc2', '#a3bede', '#c9daec', '#eef5fb'];
+            else if (e === 'calor' && p === 'dia') cores = ['#2a86e0', '#5cb2f2', '#9fd8fa', '#fff0b8'];
+            else if (e === 'nublado' && p === 'dia') cores = ['#5b93c4', '#84b4d8', '#bcd9ee', '#eef7fd'];
             return cores;
         }
         function desenharCeu(ctx, w, h, mostrarAstro) {
@@ -1585,13 +1587,15 @@
             // Um astro só no fundo inteiro (nada de duas luas/dois sóis).
             if (mostrarAstro && p !== 'noite') {
                 const t = Math.min(1, Math.max(0, (hora - 5.5) / 13.5));
-                const sx = w * (0.12 + 0.76 * t), sy = h * (0.62 - 0.48 * Math.sin(Math.PI * t));
-                const raio = (e === 'calor' ? 34 : 26) * (w < 520 ? 0.75 : 1);
-                const brilho = ctx.createRadialGradient(sx, sy, 0, sx, sy, raio * (e === 'calor' ? 4.2 : 3));
-                brilho.addColorStop(0, nublado ? 'rgba(255,236,190,.35)' : 'rgba(255,226,150,.85)');
+                // Arco alto: o sol aparece acima do banner/clipe de manhã,
+                // em vez de ficar escondido atrás deles.
+                const sx = w * (0.10 + 0.80 * t), sy = h * (0.34 - 0.24 * Math.sin(Math.PI * t));
+                const raio = (e === 'calor' ? 36 : 28) * (w < 520 ? 0.75 : 1);
+                const brilho = ctx.createRadialGradient(sx, sy, 0, sx, sy, raio * (e === 'calor' ? 5 : 4));
+                brilho.addColorStop(0, nublado ? 'rgba(255,240,200,.55)' : 'rgba(255,232,160,.95)');
                 brilho.addColorStop(1, 'rgba(255,200,100,0)');
-                ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(sx, sy, raio * 4.2, 0, 7); ctx.fill();
-                ctx.fillStyle = nublado ? 'rgba(255,240,200,.55)' : '#ffe9a8';
+                ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(sx, sy, raio * 5, 0, 7); ctx.fill();
+                ctx.fillStyle = nublado ? 'rgba(255,244,210,.8)' : '#fff3b8';
                 ctx.beginPath(); ctx.arc(sx, sy, raio, 0, 7); ctx.fill();
             } else if (mostrarAstro && (!nublado || e === 'nublado')) {
                 const mx = w * 0.82, my = h * 0.18, mr = 20 * (w < 520 ? 0.8 : 1);
@@ -1602,7 +1606,7 @@
                 ctx.fillStyle = cores[0]; ctx.beginPath(); ctx.arc(mx + mr * 0.45, my - mr * 0.25, mr * 0.85, 0, 7); ctx.fill();
             }
             // Morros ao fundo (Itatiba é cidade de serra).
-            ctx.fillStyle = p === 'dia' && e !== 'chuva' ? 'rgba(46,94,110,.55)' : 'rgba(16,22,52,.75)';
+            ctx.fillStyle = p === 'dia' && e !== 'chuva' ? 'rgba(84,152,138,.45)' : (p === 'amanhecer' ? 'rgba(70,80,120,.55)' : 'rgba(16,22,52,.75)');
             ctx.beginPath(); ctx.moveTo(0, h);
             const rng = rngCidade(777);
             for (let x = 0; x <= w; x += Math.max(40, w / 14)) {
@@ -1615,8 +1619,8 @@
             const noite = (p === 'noite' || p === 'entardecer' || p === 'amanhecer');
             palco.antenas = [];
             const camadas = [
-                { semente: 1234, base: 0.98, altMin: 0.34, altMax: 0.60, cor: p === 'dia' ? 'rgba(70,92,128,.85)' : 'rgba(30,38,78,.9)', janela: 0.35 },
-                { semente: 9876, base: 1.0, altMin: 0.24, altMax: 0.46, cor: p === 'dia' && e !== 'chuva' ? '#2c3e63' : '#0b1029', janela: 1 }
+                { semente: 1234, base: 0.98, altMin: 0.34, altMax: 0.60, cor: p === 'dia' ? 'rgba(128,158,196,.75)' : (p === 'amanhecer' ? 'rgba(84,92,140,.85)' : 'rgba(30,38,78,.9)'), janela: 0.35 },
+                { semente: 9876, base: 1.0, altMin: 0.24, altMax: 0.46, cor: p === 'dia' ? (e === 'chuva' ? '#5a6c8c' : '#4e6794') : (p === 'amanhecer' ? '#3d4a7d' : '#0b1029'), janela: 1 }
             ];
             camadas.forEach((cam, idx) => {
                 const rng = rngCidade(cam.semente);
@@ -1639,10 +1643,10 @@
                     for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
                         const sorte = rng();
                         const acesa = noite ? sorte < 0.52 * cam.janela : sorte < 0.10;
-                        if (!acesa && !(p === 'dia' && sorte < 0.4)) continue;
+                        if (!acesa && !(p === 'dia' && sorte < 0.55)) continue;
                         ctx.fillStyle = noite
                             ? (sorte < 0.12 ? 'rgba(140,220,255,.95)' : 'rgba(255,205,110,.95)')
-                            : 'rgba(200,230,250,.5)';
+                            : (sorte < 0.18 ? 'rgba(255,246,200,.85)' : 'rgba(214,240,255,.7)');
                         ctx.fillRect(x + 5 + c * ((bw - 8) / cols), by + 7 + r * ((bh - 12) / rows), 4.5, 6);
                     }
                     x += bw + 2 + rng() * 10;
@@ -1712,6 +1716,13 @@
             ctx.setTransform(1, 0, 0, 1, 0, 0);
             ctx.drawImage(palco.cidadeCanvas, 0, 0);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // Luz do dia por cima da cidade: manhã/tarde bem claras.
+            if (p === 'dia' || p === 'amanhecer') {
+                const luz = ctx.createLinearGradient(0, 0, 0, h);
+                luz.addColorStop(0, p === 'dia' ? 'rgba(255,248,214,.16)' : 'rgba(255,214,170,.12)');
+                luz.addColorStop(1, 'rgba(255,248,214,0)');
+                ctx.fillStyle = luz; ctx.fillRect(0, 0, w, h);
+            }
             // Luz vermelha das antenas piscando.
             palco.antenas.forEach(a => {
                 if (Math.sin(t * 2.2 + a.fase) > 0.25) {
