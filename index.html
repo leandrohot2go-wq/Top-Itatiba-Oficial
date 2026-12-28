@@ -98,9 +98,9 @@
 
         /* PLAYER & CONTROLES */
         .player-bar { background: linear-gradient(90deg, #120c22 0%, #2e003e 100%); color: white; padding: 25px 15px; display: flex; flex-direction: column; align-items: center; gap: 15px; box-shadow: 0 -5px 30px rgba(0,0,0,0.9); border-top: 2px solid var(--magenta); position: relative; overflow: hidden; transition: border-color 1s ease; }
-        #visualizer-canvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.4; pointer-events: none; }
+        #visualizer-canvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.55; pointer-events: none; }
         .album-cover { width: 50px; height: 50px; background: #000; border-radius: 10px; border: 2px solid var(--magenta); display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 0 15px var(--magenta); flex-shrink: 0; z-index: 2;}
-        .bars { display: flex; align-items: flex-end; height: 30px; gap: 3px; } .bar { width: 6px; background: var(--dourado); animation: equalizer 1s infinite ease-in-out; } @keyframes equalizer { 0% { height: 10px; } 50% { height: 25px; background: var(--magenta); } 100% { height: 10px; } }
+        .bars { display: flex; align-items: flex-end; height: 30px; gap: 3px; } .bar { width: 6px; background: var(--dourado); animation: equalizer 1s infinite ease-in-out; } .bar:nth-child(2) { animation-delay: -0.25s !important; } .bar:nth-child(3) { animation-delay: -0.5s !important; } .bar:nth-child(4) { animation-delay: -0.75s !important; } @keyframes equalizer { 0% { height: 10px; } 50% { height: 25px; background: var(--magenta); } 100% { height: 10px; } }
         .status-text { font-size: 10px; color: var(--dourado); letter-spacing: 1px; font-weight: bold; text-transform: uppercase; }
         .player-info { display: flex; align-items: center; gap: 20px; width: 100%; max-width: 800px; justify-content: center; flex-wrap: wrap; z-index: 2; }
         .ouvintes-count { color: var(--dourado); font-weight: bold; font-size: 14px; text-shadow: 1px 1px 2px black; }
@@ -1015,6 +1015,7 @@
                 btn.classList.add('playing-pulse');
                 isPlaying = true;
                 document.querySelectorAll('.bar').forEach(b => b.style.animation = 'equalizer 1s infinite ease-in-out');
+                startSimulatedVisualizer();
                 if (promessa && promessa.catch) promessa.catch(() => {
                     // Falhou (rede/autoplay): volta o botão pra play, pronto
                     // pra um toque — sem sair do player nem perder a intenção.
@@ -1888,31 +1889,78 @@
             }
         });
 
+        let visualizerAtivo = false;
         function startSimulatedVisualizer() {
+            if (visualizerAtivo) return;
             const canvas = document.getElementById('visualizer-canvas');
+            if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            canvas.width = canvas.offsetWidth;
-            canvas.height = canvas.offsetHeight;
+            if (!ctx) return;
+            visualizerAtivo = true;
 
-            function draw() {
-                if(!isPlaying) {
-                    ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    requestAnimationFrame(draw);
-                    return;
+            // Efeito simulado (sem analyser: o stream não libera CORS pra
+            // leitura de amostras). Pulso de batida ~122 BPM + ondas suaves,
+            // então funciona igual no PC e no celular, sem tocar no áudio.
+            const beatMs = 60000 / 122;
+            let alturas = [];
+
+            function redimensionar() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = canvas.clientWidth, h = canvas.clientHeight;
+                if (!w || !h) return false;
+                const W = Math.round(w * dpr), H = Math.round(h * dpr);
+                if (canvas.width !== W || canvas.height !== H) {
+                    canvas.width = W; canvas.height = H;
                 }
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                const bars = 50;
-                const barWidth = canvas.width / bars;
-                for (let i = 0; i < bars; i++) {
-                    const barHeight = Math.random() * (canvas.height * 0.5); 
-                    const color = getComputedStyle(document.documentElement).getPropertyValue('--magenta').trim();
-                    ctx.fillStyle = color || '#b01a7a';
-                    ctx.fillRect(i * barWidth, canvas.height - barHeight, barWidth - 2, barHeight);
-                }
-                setTimeout(() => requestAnimationFrame(draw), 50);
+                return true;
             }
-            draw();
+
+            function draw(agora) {
+                requestAnimationFrame(draw);
+                if (!redimensionar()) return;
+                const w = canvas.width, h = canvas.height;
+                ctx.clearRect(0, 0, w, h);
+                if (!isPlaying || audio.paused) return;
+
+                const bars = Math.max(36, Math.min(90, Math.floor(w / 28)));
+                if (alturas.length !== bars) alturas = new Array(bars).fill(0.1);
+                const faseBeat = (agora % beatMs) / beatMs;
+                const pulso = Math.exp(-faseBeat * 4.5);
+                const barWidth = w / bars;
+
+                const grad = ctx.createLinearGradient(0, h, 0, 0);
+                grad.addColorStop(0, 'rgba(255,0,85,0.95)');
+                grad.addColorStop(0.55, 'rgba(176,26,122,0.95)');
+                grad.addColorStop(1, 'rgba(255,215,0,0.95)');
+                ctx.fillStyle = grad;
+                ctx.shadowColor = 'rgba(255,0,128,0.8)';
+                ctx.shadowBlur = Math.max(6, h * 0.04);
+
+                for (let i = 0; i < bars; i++) {
+                    const centro = Math.max(0.35, 1 - Math.abs(i / (bars - 1) - 0.5) * 1.1);
+                    const onda = 0.5 + 0.5 * Math.sin(agora / 280 + i * 0.55) * Math.sin(agora / 173 - i * 0.23);
+                    const alvo = Math.max(0.06, Math.min(0.92, (0.18 + 0.55 * onda + 0.45 * pulso) * centro));
+                    alturas[i] += (alvo - alturas[i]) * (alvo > alturas[i] ? 0.55 : 0.18);
+                    const bh = alturas[i] * h * 0.72;
+                    const bw = Math.max(3, barWidth * 0.62);
+                    const x = i * barWidth + (barWidth - bw) / 2;
+                    const y = h - bh;
+                    if (ctx.roundRect) {
+                        ctx.beginPath();
+                        ctx.roundRect(x, y, bw, bh, Math.min(bw / 2, 6));
+                        ctx.fill();
+                    } else {
+                        ctx.fillRect(x, y, bw, bh);
+                    }
+                }
+                ctx.shadowBlur = 0;
+            }
+            requestAnimationFrame(draw);
         }
+        // Garante o efeito em qualquer caminho que comece a tocar
+        // (entrar, restaurar sessão ou apertar o play depois do bloqueio
+        // de autoplay, comum no PC).
+        audio.addEventListener('playing', startSimulatedVisualizer);
 
         function iniciarSite(opcoes) {
             opcoes = opcoes || {};
