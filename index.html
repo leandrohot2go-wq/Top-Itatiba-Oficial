@@ -7,9 +7,15 @@
     <link rel="icon" type="image/svg+xml" href="icon-radio.svg">
     <link rel="icon" type="image/jpeg" href="logo.png">
     <!-- PWA da rádio: manifest/id/scope próprios (só index.html),
-         separados do app admin (manifest-admin.json / admin.html).
+         separados do app admin (pasta /admin/, manifest próprio).
          No iPhone, o ícone da Tela de Início vem do apple-touch-icon;
          sem ele o iOS usa uma captura da página. -->
+    <script>
+        // URL canônica do app da rádio é /index.html (é o scope do
+        // manifest). Sem isso, abrir pela raiz (/) deixa a página fora
+        // do scope e o Chrome mistura com o app admin (/admin/).
+        if (location.pathname === '/') history.replaceState(null, '', '/index.html' + location.search + location.hash);
+    </script>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
     <meta name="theme-color" content="#b01a7a">
@@ -635,7 +641,7 @@
         // SW da rádio só nesta página (nunca no admin.html, que tem o
         // sw-admin.js próprio com escopo só do painel).
         if ('serviceWorker' in navigator && !/admin\.html$/.test(location.pathname)) {
-            navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); console.log("Service Worker Registado!"); }).catch(()=>{});
+            navigator.serviceWorker.register('sw.js', { scope: 'index.html', updateViaCache: 'none' }).then(reg => { reg.update(); console.log("Service Worker Registado!"); }).catch(()=>{});
         }
 
         // ===== NOTIFICAÇÕES (troca de música + push do painel) =====

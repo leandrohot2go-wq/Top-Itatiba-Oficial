@@ -1,0 +1,21 @@
+{
+  "name": "Admin Top Itatiba",
+  "short_name": "Admin Top",
+  "description": "Painel de controle da Rádio Top Itatiba",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#050816",
+  "theme_color": "#2a0a4a",
+  "icons": [
+    {
+      "src": "../icon-admin.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
