@@ -24,7 +24,73 @@
     <meta name="apple-mobile-web-app-title" content="Top Itatiba">
     <meta name="format-detection" content="telephone=no">
     <title>Rádio Top Itatiba FM - 91.5</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js"></script>
+    <script>
+        // ===== MODO LEVE AUTOMÁTICO (aparelho/rede) =====
+        // Roda antes de renderizar pra já abrir no modo certo, sem piscar
+        // efeito pesado em aparelho fraco. Completo: cidade/clima animados,
+        // clipe, brilhos. Leve: cidade parada, só capa, sem brilho/blur e
+        // atualizações espaçadas — rádio, música, letreiro e clima seguem.
+        // Teste manual: ?leve=1 força o leve, ?completo=1 força o completo.
+        window.__topAvaliarDesempenho = function () {
+            var motivos = [], pontos = 0, redeFraca = false, aparelhoFraco = false;
+            try {
+                var q = new URLSearchParams(location.search);
+                if (q.get('leve') === '1') return { leve: true, origem: 'manual', motivos: ['forçado por ?leve=1'], pontos: 99, redeFraca: false, aparelhoFraco: false };
+                if (q.get('completo') === '1') return { leve: false, origem: 'manual', motivos: ['forçado por ?completo=1'], pontos: 0, redeFraca: false, aparelhoFraco: false };
+            } catch (e) {}
+            // Aparelho: núcleos e memória (quando o navegador informa).
+            var nucleos = navigator.hardwareConcurrency || 0;
+            if (nucleos && nucleos <= 2) { pontos += 3; motivos.push(nucleos + ' núcleos'); }
+            else if (nucleos && nucleos <= 4) { pontos += 1; motivos.push(nucleos + ' núcleos'); }
+            var memoria = navigator.deviceMemory || 0; // GB aproximados (Chrome/Android)
+            if (memoria && memoria <= 1) { pontos += 3; motivos.push('memória ~' + memoria + 'GB'); }
+            else if (memoria && memoria <= 2) { pontos += 2; motivos.push('memória ~' + memoria + 'GB'); }
+            else if (memoria && memoria <= 4) { pontos += 1; motivos.push('memória ~' + memoria + 'GB'); }
+            // Aparelho antigo pelo sistema (Android/iOS velho = hardware velho).
+            var ua = navigator.userAgent || '';
+            var android = ua.match(/Android (\d+)/);
+            if (android) {
+                var vAndroid = parseInt(android[1], 10);
+                if (vAndroid <= 8) { pontos += 3; motivos.push('Android ' + vAndroid); }
+                else if (vAndroid === 9) { pontos += 1; motivos.push('Android 9'); }
+            }
+            var ios = ua.match(/(?:iPhone|iPad).*OS (\d+)[_.]/);
+            if (ios) {
+                var vIos = parseInt(ios[1], 10);
+                if (vIos <= 13) { pontos += 3; motivos.push('iOS ' + vIos); }
+                else if (vIos === 14) { pontos += 1; motivos.push('iOS 14'); }
+            }
+            if (pontos >= 3) aparelhoFraco = true;
+            // Rede: economia de dados e conexão lenta (clipe pesa muito).
+            var rede = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (rede) {
+                if (rede.saveData) { redeFraca = true; motivos.push('economia de dados ligada'); }
+                var tipo = rede.effectiveType || '';
+                if (tipo === 'slow-2g' || tipo === '2g') { redeFraca = true; motivos.push('rede ' + tipo); }
+                else if (tipo === '3g') { redeFraca = true; motivos.push('rede 3g'); }
+                if (typeof rede.downlink === 'number' && rede.downlink > 0 && rede.downlink < 0.8) { redeFraca = true; motivos.push('rede lenta (' + rede.downlink + ' Mbps)'); }
+                else if (typeof rede.downlink === 'number' && rede.downlink > 0 && rede.downlink < 1.5) { pontos += 1; motivos.push('rede modesta (' + rede.downlink + ' Mbps)'); }
+                if (typeof rede.rtt === 'number' && rede.rtt > 400) { pontos += 1; motivos.push('latência alta (' + rede.rtt + 'ms)'); }
+            }
+            // Quem pediu menos movimento no sistema também ganha o leve.
+            var reduzMovimento = false;
+            try { reduzMovimento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+            if (reduzMovimento) motivos.push('menos movimento no sistema');
+            // Se já engasgou numa visita recente, já abre leve (vale 7 dias).
+            var engasgouAntes = false;
+            try {
+                var salvo = JSON.parse(localStorage.getItem('top-itatiba-modo-leve-v1') || 'null');
+                if (salvo && salvo.quando && (Date.now() - salvo.quando) < 7 * 24 * 60 * 60 * 1000) engasgouAntes = true;
+            } catch (e) {}
+            if (engasgouAntes) motivos.push('engasgou em visita recente');
+            var leve = aparelhoFraco || redeFraca || reduzMovimento || engasgouAntes || pontos >= 3;
+            var origem = engasgouAntes ? 'fps' : (aparelhoFraco || pontos >= 3 ? 'aparelho' : (redeFraca ? 'rede' : (reduzMovimento ? 'movimento' : '')));
+            return { leve: leve, origem: origem, motivos: motivos, pontos: pontos, redeFraca: redeFraca, aparelhoFraco: aparelhoFraco };
+        };
+        window.__topDesempenho = window.__topAvaliarDesempenho();
+        document.documentElement.classList.add(window.__topDesempenho.leve ? 'modo-leve' : 'modo-completo');
+        document.documentElement.dataset.modoDesempenho = window.__topDesempenho.leve ? 'leve' : 'completo';
+    </script>
     <script>
         // Sessão persistida: se o ouvinte já entrou (e não saiu pelo botão
         // Sair), marca o <html> antes da renderização pra splash não piscar
@@ -391,6 +457,34 @@
         .btn-votar-item { background: var(--dourado); color: black; font-size: 11px; font-weight: 900; padding: 4px 10px; border-radius: 20px; text-transform: uppercase; margin-top: 5px; display: inline-block; box-shadow: 0 0 10px var(--dourado); }
         .battle-perc { font-size: 28px; font-weight: 900; color: white; z-index: 2; text-shadow: 0 0 10px var(--magenta); }
         .vs-divider { text-align: center; font-weight: 900; color: #ff0000; font-size: 24px; font-style: italic; text-shadow: 0 0 10px red; margin: -10px 0; z-index: 10; letter-spacing: 2px; }
+
+        /* ===== MODO LEVE (aparelho fraco / rede lenta / engasgou) =====
+           Sem brilho animado, sem blur e sem sombra pesada; o letreiro
+           continua rolando (é só transform) e o resto fica parado e bonito. */
+        html.modo-leve *, html.modo-leve *::before, html.modo-leve *::after { transition: none !important; }
+        html.modo-leve nav, html.modo-leve .noticias-ticker, html.modo-leve .painel-tempo-real,
+        html.modo-leve .no-ar-indicator, html.modo-leve .video-embed, html.modo-leve .splash-info,
+        html.modo-leve #splash-screen, html.modo-leve .splash-logo, html.modo-leve .whatsapp-float,
+        html.modo-leve .playing-pulse, html.modo-leve .carousel-track, html.modo-leve .ticker-dot,
+        html.modo-leve .pulsing-dot, html.modo-leve .badge-live, html.modo-leve .dot,
+        html.modo-leve .splash-ao-vivo .ponto-vivo { animation: none !important; }
+        html.modo-leve nav::before, html.modo-leve nav::after,
+        html.modo-leve .noticias-ticker::before, html.modo-leve .cidade-clima-card::before,
+        html.modo-leve .cidade-clima-card::after, html.modo-leve .glass-controls::before { display: none !important; }
+        html.modo-leve nav, html.modo-leve .cidade-clima-card, html.modo-leve .glass-controls,
+        html.modo-leve .splash-info, html.modo-leve .aviso-ios, html.modo-leve .modal-overlay {
+            backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+        html.modo-leve .bg-blur-layer, html.modo-leve #visualizer-canvas,
+        html.modo-leve .clipe-tv-iframe { display: none !important; }
+        html.modo-leve .video-embed { box-shadow: 0 0 8px rgba(176,26,122,.45); }
+        html.modo-leve .noticias-ticker { box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+        html.modo-leve .cidade-clima-card { box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+        html.modo-leve .btn-player-modern, html.modo-leve .album-cover { box-shadow: 0 0 10px rgba(176,26,122,.5); }
+        html.modo-leve .bar { animation: none !important; }
+        html.modo-leve .bar:nth-child(1) { height: 14px; } html.modo-leve .bar:nth-child(2) { height: 22px; }
+        html.modo-leve .bar:nth-child(3) { height: 17px; } html.modo-leve .bar:nth-child(4) { height: 25px; }
+        html.modo-leve .carousel-container { overflow-x: auto; }
+        html.modo-leve .ticker-content { will-change: auto; }
     </style>
 </head>
 <body>
@@ -611,7 +705,7 @@
         <div id="secao-live" style="display:none;">
             <h2 class="section-title">🔴 TV TOP AO VIVO</h2>
             <div id="live-youtube-wrap" class="video-container" style="border:2px solid var(--vermelho-no-ar); box-shadow:0 0 20px rgba(255,0,0,0.45);">
-                <iframe id="iframe-live" title="TV Top ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                <iframe id="iframe-live" loading="lazy" title="TV Top ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </div>
             <div id="live-tiktok-wrap" style="display:none; text-align:center; padding:34px 18px; border:2px solid var(--vermelho-no-ar); border-radius:16px; box-shadow:0 0 20px rgba(255,0,0,0.45); background:linear-gradient(160deg,#160a24,#050816);">
                 <div style="font-size:44px; line-height:1;">🎵</div>
@@ -623,7 +717,7 @@
 
         <div id="video"></div>
         <h2 class="section-title" id="titulo-video-semana">📺 VÍDEO DA SEMANA</h2>
-        <div class="video-container"><iframe id="iframe-video-semana" src="https://www.youtube.com/embed/aaLYhwadeE0" allowfullscreen></iframe></div>
+        <div class="video-container"><iframe id="iframe-video-semana" src="https://www.youtube.com/embed/aaLYhwadeE0" loading="lazy" allowfullscreen></iframe></div>
 
         <h2 class="section-title">🏆 TOP 5 - AS MAIS PEDIDAS</h2>
         <div id="ranking-container" class="ranking-box"></div>
@@ -710,6 +804,143 @@
         let siteJaInicializado = false;
         let querTocando = false;      // intenção do ouvinte (sobrevive a autoplay bloqueado)
         let volumeDesejado = 0.3;
+
+        // ===== MODO LEVE x COMPLETO (troca automática, sem o ouvinte mexer) =====
+        // A detecção inicial roda no <head> (aparelho, rede, sistema antigo).
+        // Aqui entra a troca ao vivo: rede que piora/melhora, bateria baixa
+        // e o vigia de frames — se engasgar, cai pro leve sozinho e lembra
+        // por 7 dias pra já abrir leve na próxima visita.
+        let modoLeve = !!(window.__topDesempenho && window.__topDesempenho.leve);
+        let modoLeveOrigem = (window.__topDesempenho && window.__topDesempenho.origem) || '';
+        const contadoresLeve = {};
+        // No leve, os timers continuam existindo, mas a maioria das voltas
+        // é pulada: a atualização acontece espaçada sem recriar intervalo.
+        function pularNoLeve(chave, vezes) {
+            if (!modoLeve) return false;
+            contadoresLeve[chave] = (contadoresLeve[chave] || 0) + 1;
+            return (contadoresLeve[chave] % vezes) !== 0;
+        }
+        function aplicarModoLeve(leve, origem) {
+            if (leve === modoLeve) { if (leve && origem) modoLeveOrigem = origem; return; }
+            modoLeve = leve;
+            modoLeveOrigem = leve ? (origem || '') : '';
+            document.documentElement.classList.toggle('modo-leve', leve);
+            document.documentElement.classList.toggle('modo-completo', !leve);
+            document.documentElement.dataset.modoDesempenho = leve ? 'leve' : 'completo';
+            if (leve) {
+                // Cidade para (fica o desenho parado), clipe sai (fica a
+                // capa), visualizador da batida desliga. Rádio não para.
+                if (cidadeClima.raf) { cancelAnimationFrame(cidadeClima.raf); cidadeClima.raf = 0; }
+                desenharCidade(performance.now());
+                clipeBuscaSeq++;
+                esconderClipe();
+                pararVisualizer();
+                adiarVideoSemana();
+            } else {
+                ligarCidade();
+                if (dentroDoSite && !audio.paused) startSimulatedVisualizer();
+                liberarVideoSemana();
+                carregarColorThief();
+                // Volta o clipe da música que está tocando agora.
+                if (dentroDoSite && ultimaMusicaBuscada) {
+                    const musica = ultimaMusicaBuscada;
+                    clipeMusicaAtual = '';
+                    atualizarClipe(musica);
+                }
+            }
+            sincronizarInterfacePlayer(isPlaying);
+        }
+        // Vídeo da semana: no leve o embed do YouTube só carrega quando a
+        // seção chega perto da tela (fora da tela, não gasta rede/CPU).
+        let videoSemanaObserver = null;
+        function adiarVideoSemana() {
+            const iframe = document.getElementById('iframe-video-semana');
+            if (!iframe) return;
+            const src = iframe.getAttribute('src');
+            if (src) { iframe.dataset.srcAdiado = src; iframe.removeAttribute('src'); }
+            if (!iframe.dataset.srcAdiado || videoSemanaObserver || !('IntersectionObserver' in window)) return;
+            videoSemanaObserver = new IntersectionObserver(entradas => {
+                if (entradas[0].isIntersecting) liberarVideoSemana();
+            }, { rootMargin: '200px' });
+            videoSemanaObserver.observe(iframe);
+        }
+        function liberarVideoSemana() {
+            const iframe = document.getElementById('iframe-video-semana');
+            if (videoSemanaObserver) { videoSemanaObserver.disconnect(); videoSemanaObserver = null; }
+            if (iframe && iframe.dataset.srcAdiado && !iframe.getAttribute('src')) {
+                iframe.src = iframe.dataset.srcAdiado;
+            }
+            if (iframe) delete iframe.dataset.srcAdiado;
+        }
+        // Rede mudou no meio do uso: piorou, cai pro leve; melhorou e o
+        // leve era só por rede, volta pro completo.
+        (function vigiarRede() {
+            const rede = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+            if (!rede || !rede.addEventListener) return;
+            rede.addEventListener('change', () => {
+                if (modoLeveOrigem === 'manual') return;
+                const avaliacao = window.__topAvaliarDesempenho();
+                if (!modoLeve && avaliacao.leve) aplicarModoLeve(true, avaliacao.origem || 'rede');
+                else if (modoLeve && modoLeveOrigem === 'rede' && !avaliacao.leve) aplicarModoLeve(false);
+            });
+        })();
+        // Bateria baixa sem carregar: leve pra economizar; plugou, volta.
+        (function vigiarBateria() {
+            if (!navigator.getBattery) return;
+            navigator.getBattery().then(bateria => {
+                const conferir = () => {
+                    if (modoLeveOrigem === 'manual') return;
+                    if (!modoLeve && !bateria.charging && bateria.level <= 0.15) aplicarModoLeve(true, 'bateria');
+                    else if (modoLeve && modoLeveOrigem === 'bateria' && (bateria.charging || bateria.level > 0.3)) aplicarModoLeve(false);
+                };
+                bateria.addEventListener('levelchange', conferir);
+                bateria.addEventListener('chargingchange', conferir);
+                conferir();
+            }).catch(() => {});
+        })();
+        // Vigia de engasgo: mede os frames em janelas curtas. Se o aparelho
+        // não sustenta nem ~24fps em duas janelas seguidas, cai pro leve.
+        (function vigiarEngasgo() {
+            if (modoLeve) return;
+            let ultimo = 0, inicioJanela = 0, frames = 0, longos = 0, janelasRuins = 0, medindo = false;
+            function medir(agora) {
+                if (modoLeve || document.hidden) { medindo = false; return; }
+                if (!inicioJanela) { inicioJanela = agora; ultimo = agora; }
+                const delta = agora - ultimo;
+                ultimo = agora;
+                if (delta > 0 && delta < 250) { // pausa de aba/fundo não conta
+                    frames++;
+                    if (delta > 50) longos++;
+                }
+                if (agora - inicioJanela >= 4000) {
+                    const segundos = (agora - inicioJanela) / 1000;
+                    const fps = frames / segundos;
+                    const ruim = frames > 30 && (fps < 24 || (longos / frames) > 0.4);
+                    janelasRuins = ruim ? janelasRuins + 1 : 0;
+                    inicioJanela = 0; frames = 0; longos = 0;
+                    if (janelasRuins >= 2) {
+                        try { localStorage.setItem('top-itatiba-modo-leve-v1', JSON.stringify({ quando: Date.now(), motivo: 'fps' })); } catch (e) {}
+                        aplicarModoLeve(true, 'fps');
+                        medindo = false;
+                        return;
+                    }
+                    medindo = false;
+                    setTimeout(comecar, 20000); // confere de novo daqui a pouco
+                    return;
+                }
+                requestAnimationFrame(medir);
+            }
+            function comecar() {
+                if (modoLeve || medindo || document.hidden) return;
+                medindo = true; inicioJanela = 0; frames = 0; longos = 0;
+                requestAnimationFrame(medir);
+            }
+            // Espera a página assentar (carga inicial sempre dá umas travadas).
+            setTimeout(comecar, 6000);
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && !modoLeve) setTimeout(comecar, 3000);
+            });
+        })();
 
         // ===== MEDIA SESSION (carro/Bluetooth, tela de bloqueio e fone) =====
         // Sem isto, o carro mostra ícone genérico e os botões do volante
@@ -815,7 +1046,7 @@
             if (iconPause) iconPause.style.display = tocando ? 'block' : 'none';
             if (btn) btn.classList.toggle('playing-pulse', !!tocando);
             document.querySelectorAll('.bar').forEach(b => {
-                b.style.animation = tocando ? 'equalizer 1s infinite ease-in-out' : 'none';
+                b.style.animation = (tocando && !modoLeve) ? 'equalizer 1s infinite ease-in-out' : 'none';
             });
         }
 
@@ -945,7 +1176,7 @@
         // a cada 30s) pra trocar título/capa no carro a cada música.
         audio.addEventListener('timeupdate', () => {
             const agora = Date.now();
-            if (dentroDoSite && !audio.paused && agora - mediaUltimaAtualizacao >= 30000) {
+            if (dentroDoSite && !audio.paused && agora - mediaUltimaAtualizacao >= (modoLeve ? 60000 : 30000)) {
                 mediaUltimaAtualizacao = agora;
                 atualizarMetadados();
             }
@@ -1005,7 +1236,20 @@
         let metadadosInterval = null;
         let programacaoInterval = null;
 
-        const colorThief = new ColorThief();
+        // ColorThief (cor da capa) só no modo completo e sem travar a
+        // abertura: carrega depois, e quem usa confere se já chegou.
+        let colorThief = null;
+        function carregarColorThief() {
+            if (modoLeve || colorThief || typeof ColorThief !== 'undefined') {
+                if (!colorThief && typeof ColorThief !== 'undefined') colorThief = new ColorThief();
+                return;
+            }
+            const script = document.createElement('script');
+            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js';
+            script.onload = () => { try { colorThief = new ColorThief(); } catch (e) {} };
+            document.head.appendChild(script);
+        }
+        carregarColorThief();
 
         // SW da rádio só nesta página (nunca no admin.html, que tem o
         // sw-admin.js próprio com escopo só do painel).
@@ -1710,6 +1954,7 @@
         window.onclick = function(event) { if (event.target == document.getElementById('modal-container')) { fecharModal(); } }
 
         function startFireworks() {
+            if (modoLeve) return;
             const colors = ['#ff00ff', '#f3b644', '#00ffff', '#ffffff', '#ff0000'];
             for(let i=0; i<15; i++) {
                 setTimeout(() => {
@@ -1724,16 +1969,18 @@
 
         function updateClock() {
             const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-BR');
+            // No leve o relógio mostra hora:minuto e atualiza espaçado.
+            const formato = modoLeve ? { hour: '2-digit', minute: '2-digit' } : undefined;
+            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-BR', formato);
             // Relógio da tela de boas-vindas: hora de Itatiba ao vivo.
             const splashClock = document.getElementById('splash-clock');
             if (splashClock) {
-                splashClock.innerText = now.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+                splashClock.innerText = now.toLocaleTimeString('pt-BR', Object.assign({ timeZone: 'America/Sao_Paulo' }, modoLeve ? { hour: '2-digit', minute: '2-digit' } : {}));
                 const splashData = document.getElementById('splash-data');
                 if (splashData) splashData.innerText = now.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
             }
         }
-        updateClock(); setInterval(updateClock, 1000);
+        updateClock(); setInterval(() => { if (!pularNoLeve('relogio', 15)) updateClock(); }, 1000);
 
         // ===== CLIMA (Open-Meteo): Itatiba é o padrão; na tela de
         // boas-vindas, se o visitante autorizar a localização, mostra a
@@ -1926,16 +2173,16 @@
             if (!container || !canvas) { palco.pronto = false; return false; }
             const w = container.clientWidth, h = container.clientHeight;
             if (!w || !h) { palco.pronto = false; return false; }
-            const dpr = Math.min(window.devicePixelRatio || 1, w < 640 ? 1.25 : 1.5);
+            const dpr = modoLeve ? 1 : Math.min(window.devicePixelRatio || 1, w < 640 ? 1.25 : 1.5);
             palco.largura = w; palco.altura = h; palco.dpr = dpr;
             canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
             const mk = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
             const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h, palco.mostrarAstro); palco.ceuCanvas = ceuC;
             const [cidC, cidX] = mk(); desenharPredios(cidX, w, h, palco); palco.cidadeCanvas = cidC;
             const rng = rngCidade(4242);
-            palco.estrelas = Array.from({ length: Math.min(150, Math.floor(w / 9)) }, () => ({ x: rng() * w, y: rng() * h * 0.62, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
+            palco.estrelas = Array.from({ length: Math.min(modoLeve ? 50 : 150, Math.floor(w / 9)) }, () => ({ x: rng() * w, y: rng() * h * 0.62, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
             palco.nuvens = Array.from({ length: 6 }, (_, i) => ({ x: rng() * w, y: h * (0.03 + rng() * 0.20), esc: 0.7 + rng() * 1.1, vel: 3 + rng() * 6, camada: i % 2 }));
-            palco.gotas = Array.from({ length: Math.min(130, Math.floor(w / 8)) }, () => ({ x: rng() * (w + 60), y: rng() * h, vel: 420 + rng() * 320, tam: 9 + rng() * 10 }));
+            palco.gotas = Array.from({ length: Math.min(modoLeve ? 40 : 130, Math.floor(w / 8)) }, () => ({ x: rng() * (w + 60), y: rng() * h, vel: 420 + rng() * 320, tam: 9 + rng() * 10 }));
             palco.pronto = true;
             return true;
         }
@@ -2034,6 +2281,7 @@
         }
         function loopCidade(agora) {
             cidadeClima.raf = 0;
+            if (modoLeve) return; // cidade parada no leve
             if (!cidadeClima.visivel || !cidadeClima.palcos.some(p => p.pronto && p.naTela)) return;
             if (agora - cidadeClima.ultimoFrame >= 50) { // ~20fps: suave e leve
                 cidadeClima.ultimoFrame = agora;
@@ -2042,7 +2290,7 @@
             cidadeClima.raf = requestAnimationFrame(loopCidade);
         }
         function ligarCidade() {
-            if (cidadeClima.reduzMovimento) { desenharCidade(performance.now()); return; }
+            if (modoLeve || cidadeClima.reduzMovimento) { desenharCidade(performance.now()); return; }
             if (!cidadeClima.raf && cidadeClima.visivel && cidadeClima.palcos.some(p => p.pronto && p.naTela)) {
                 cidadeClima.raf = requestAnimationFrame(loopCidade);
             }
@@ -2194,7 +2442,7 @@
                     if (palcoUnico && (Math.abs(palcoUnico.clientWidth - palco.largura) > 2 || Math.abs(palcoUnico.clientHeight - palco.altura) > 2)) reagendarCidade();
                 }).observe(palcoUnico);
             }
-            setInterval(() => atualizarCidadeClima(), 60000); // vira o período na hora certa
+            setInterval(() => { if (!pularNoLeve('cidade', 5)) atualizarCidadeClima(); }, 60000); // vira o período na hora certa (no leve, a cada 5 min)
         })();
         function buscarClima(lat, lon) {
             const campos = 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m';
@@ -2241,14 +2489,14 @@
             });
         }
         getClima();
-        setInterval(getClima, 10 * 60 * 1000); // clima (e a cidade) sempre atuais
+        setInterval(() => { if (!pularNoLeve('clima', 3)) getClima(); }, 10 * 60 * 1000); // clima sempre atual (no leve, a cada 30 min)
 
         // Temperatura do local do visitante na boas-vindas: pede a
         // localização uma vez, depois que a entrada suave completa, e só
         // se a tela estiver visível (sessão restaurada nem vê a splash).
         // Qualquer recusa/erro mantém Itatiba — nada trava.
         (function temperaturaDoVisitante() {
-            if (!navigator.geolocation) return;
+            if (modoLeve || !navigator.geolocation) return; // no leve fica Itatiba, sem pedir localização
             if (document.documentElement.classList.contains('sessao-restaurada')) return;
             setTimeout(() => {
                 const splash = document.getElementById('splash-screen');
@@ -2301,7 +2549,8 @@
             const tituloEl = document.getElementById('titulo-video-semana');
             if (iframeVideo && videoId) {
                 const src = "https://www.youtube-nocookie.com/embed/" + videoId + "?rel=0&modestbranding=1";
-                if (iframeVideo.getAttribute('src') !== src) iframeVideo.src = src;
+                if (modoLeve) { iframeVideo.dataset.srcAdiado = src; adiarVideoSemana(); }
+                else if (iframeVideo.getAttribute('src') !== src) iframeVideo.src = src;
                 iframeVideo.title = titulo || "Vídeo da semana";
             }
             if (tituloEl && titulo) tituloEl.innerText = "📺 VÍDEO DA SEMANA: " + titulo;
@@ -2389,6 +2638,7 @@
                 aplicarVideoSemana(cache.videoId, cache.titulo);
                 if (Date.now() - (cache.ts || 0) < VIDEO_SEMANA_TTL) return; // ainda é o da semana
             }
+            if (modoLeve) return; // no leve não gasta rede procurando vídeo novo
             try {
                 const escolhido = await buscarVideoSemana(cache ? cache.videoId : "");
                 if (!escolhido) throw new Error("sem resultado");
@@ -2487,6 +2737,7 @@
                         capaImg.src = data.tv;
                         capaImg.crossOrigin = "Anonymous"; 
                         capaImg.onload = function() {
+                            if (modoLeve || !colorThief) return;
                             try {
                                 const cor = colorThief.getColor(capaImg);
                                 const rgb = `rgb(${cor[0]}, ${cor[1]}, ${cor[2]})`;
@@ -2518,7 +2769,7 @@
             }).catch(e => console.log("Erro config"));
         }
         
-        setInterval(carregarConfig, 60000);
+        setInterval(() => { if (!pularNoLeve('config', 3)) carregarConfig(); }, 60000); // no leve, a cada 3 min
 
         document.getElementById('form-mural').addEventListener('submit', function(e) {
             e.preventDefault(); 
@@ -2570,7 +2821,7 @@
             chatBox.appendChild(div);
             chatBox.scrollTop = chatBox.scrollHeight;
         }
-        setInterval(adicionarMensagemFake, 12000);
+        setInterval(() => { if (!pularNoLeve('mural', 4)) adicionarMensagemFake(); }, 12000); // no leve, a cada ~48s
 
         function gerarStory() {
             const modal = document.getElementById('modal-container');
@@ -2673,8 +2924,16 @@
         });
 
         let visualizerAtivo = false;
+        let visualizerRaf = 0;
+        function pararVisualizer() {
+            if (visualizerRaf) cancelAnimationFrame(visualizerRaf);
+            visualizerRaf = 0;
+            visualizerAtivo = false;
+            const canvas = document.getElementById('visualizer-canvas');
+            if (canvas) { const ctx = canvas.getContext('2d'); if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height); }
+        }
         function startSimulatedVisualizer() {
-            if (visualizerAtivo) return;
+            if (modoLeve || visualizerAtivo) return;
             const canvas = document.getElementById('visualizer-canvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
@@ -2699,7 +2958,8 @@
             }
 
             function draw(agora) {
-                requestAnimationFrame(draw);
+                if (modoLeve) { pararVisualizer(); return; }
+                visualizerRaf = requestAnimationFrame(draw);
                 if (!redimensionar()) return;
                 const w = canvas.width, h = canvas.height;
                 ctx.clearRect(0, 0, w, h);
@@ -2738,7 +2998,7 @@
                 }
                 ctx.shadowBlur = 0;
             }
-            requestAnimationFrame(draw);
+            visualizerRaf = requestAnimationFrame(draw);
         }
         // Garante o efeito em qualquer caminho que comece a tocar
         // (entrar, restaurar sessão ou apertar o play depois do bloqueio
@@ -2783,11 +3043,11 @@
                 setTimeout(() => { carregarVideoSemana(); }, 2200);
                 setTimeout(() => {
                     atualizarMetadados();
-                    if (!metadadosInterval) metadadosInterval = setInterval(atualizarMetadados, 30000);
+                    if (!metadadosInterval) metadadosInterval = setInterval(() => { if (!pularNoLeve('metadados', 2)) atualizarMetadados(); }, 30000);
                 }, 2500);
             } else {
                 atualizarMetadados();
-                if (!metadadosInterval) metadadosInterval = setInterval(atualizarMetadados, 30000);
+                if (!metadadosInterval) metadadosInterval = setInterval(() => { if (!pularNoLeve('metadados', 2)) atualizarMetadados(); }, 30000);
             }
 
             if (!programacaoInterval) programacaoInterval = setInterval(atualizarProgramacao, 3600000);
@@ -2914,7 +3174,7 @@
 
         function mostrarClipe(videoId, nomeMusica, seq, forcar) {
             const iframe = document.getElementById('clipe-tv');
-            if (!iframe || seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return;
+            if (modoLeve || !iframe || seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return;
             if (!forcar && videoId === clipeVideoIdAtual && iframe.classList.contains('ativo')) return;
             clipeVideoIdAtual = videoId;
             clipeEstadoYT = null;
@@ -2940,7 +3200,7 @@
         // pela API; se o tempo do vídeo não avançar, recarrega o iframe
         // do mesmo clipe — é o que destrava de verdade no celular.
         function destravarClipeAoVoltar() {
-            if (!dentroDoSite || document.visibilityState !== 'visible') return;
+            if (modoLeve || !dentroDoSite || document.visibilityState !== 'visible') return;
             const iframe = document.getElementById('clipe-tv');
             if (!iframe || !clipeVideoIdAtual || !iframe.getAttribute('src')) return;
             const musica = clipeMusicaAtual;
@@ -3029,6 +3289,7 @@
         async function atualizarClipe(nomeMusica) {
             if (!dentroDoSite || nomeMusica === clipeMusicaAtual) return;
             clipeMusicaAtual = nomeMusica;
+            if (modoLeve) { esconderClipe(); return; } // no leve fica só a capa
             const seq = ++clipeBuscaSeq;
             esconderClipe(); // volta pra capa enquanto busca / se não achar
             if (!nomeMusica || nomeMusica.length < 4 ||
@@ -3139,7 +3400,7 @@
                         // Resposta atrasada de música que já trocou não
                         // pode sobrescrever capa/título da música atual.
                         if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
-                        let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i,'512x512bb'):'logo.png';
+                        let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i, modoLeve ? '256x256bb' : '512x512bb'):'logo.png';
                         document.getElementById('capa-album-tv').src=capa;
                         document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
                         atualizarMediaSession(nomeMusica, ehNaoMusical ? "logo.png" : capa);
@@ -3247,6 +3508,9 @@
             setTimeout(() => { el.remove(); }, 2000);
             if (navigator.vibrate) navigator.vibrate(30);
         }
+
+        // Abriu já no leve: o embed do vídeo da semana espera chegar perto.
+        if (modoLeve) adiarVideoSemana();
 
         // ===== RESTAURAÇÃO DE SESSÃO =====
         // Se já tinha entrado e não saiu pelo botão Sair, entra direto no
