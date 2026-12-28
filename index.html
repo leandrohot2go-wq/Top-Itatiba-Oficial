@@ -77,7 +77,13 @@
         .btn-pedido-zap:hover { transform: scale(1.02); box-shadow: 0 0 25px var(--verde-whatsapp); background: #50ff7d; }
 
         /* IMAGENS & VIDEO */
-        .banner-container { width: 100%; background-color: var(--azul-escuro); text-align: center; } .banner-container img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+        /* Topo: a mesma cidade com clima atrás do banner preenche os lados no PC;
+           as bordas da imagem dissolvem na cidade (sem corte seco).
+           No celular fica como antes (banner cheio, sem canvas). */
+        .banner-container { position: relative; overflow: hidden; isolation: isolate; width: 100%; background: linear-gradient(180deg, #050816 0%, #101736 55%, #1b1030 100%); text-align: center; }
+        #banner-cidade-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+        .banner-container img { position: relative; z-index: 2; max-width: 100%; height: auto; display: block; margin: 0 auto; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 7%, #000 93%, transparent 100%); }
+        @media (max-width: 768px) { .banner-container { background-color: var(--azul-escuro); } #banner-cidade-canvas { display: none; } .banner-container img { -webkit-mask-image: none; mask-image: none; } }
         
         .no-ar-indicator { display: flex; align-items: center; justify-content: center; gap: 15px; background: linear-gradient(90deg, #1a0000 0%, #3d0000 50%, #1a0000 100%); color: var(--vermelho-no-ar); font-weight: 900; text-transform: uppercase; letter-spacing: 2px; padding: 12px; border-radius: 12px; border: 2px solid var(--vermelho-no-ar); margin: 15px auto 10px auto; max-width: 600px; box-shadow: 0 0 20px rgba(255, 0, 0, 0.3); animation: broadcast-pulse 3s infinite alternate ease-in-out; }
         .pulsing-dot { width: 10px; height: 10px; background-color: var(--vermelho-no-ar); border-radius: 50%; box-shadow: 0 0 10px var(--vermelho-no-ar); animation: blink-fast 0.8s infinite alternate; }
@@ -397,7 +403,7 @@
         <button class="r-btn main" onclick="toggleReactions()" aria-label="Reações"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="#ff4d6d" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3.4 1-4.5 2.5C10.9 4 9.3 3 7.5 3A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></svg></button>
     </div>
 
-    <div class="banner-container"><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
+    <div class="banner-container" id="banner-topo"><canvas id="banner-cidade-canvas" aria-hidden="true"></canvas><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
 
     <nav>
         <a href="#">HOME</a>
@@ -1475,10 +1481,12 @@
         const cidadeClima = {
             temp: null, codigo: null, condicao: '',
             periodo: 'noite', efeito: 'limpo',
-            raf: 0, ultimoFrame: 0, visivel: true, naTela: true,
-            largura: 0, altura: 0, dpr: 1,
-            ceuCanvas: null, cidadeCanvas: null,
-            estrelas: [], nuvens: [], gotas: [], antenas: [],
+            raf: 0, ultimoFrame: 0, visivel: true,
+            // Dois palcos com a mesma cidade/clima: clipe e topo (banner).
+            palcos: [
+                { containerId: 'palco-clipe', canvasId: 'cidade-clima-canvas', somenteDesktop: false, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] },
+                { containerId: 'banner-topo', canvasId: 'banner-cidade-canvas', somenteDesktop: true, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] }
+            ],
             reduzMovimento: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         };
         function horaItatiba() {
@@ -1572,10 +1580,10 @@
             }
             ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
         }
-        function desenharPredios(ctx, w, h) {
+        function desenharPredios(ctx, w, h, palco) {
             const p = cidadeClima.periodo, e = cidadeClima.efeito;
             const noite = (p === 'noite' || p === 'entardecer' || p === 'amanhecer');
-            cidadeClima.antenas = [];
+            palco.antenas = [];
             const camadas = [
                 { semente: 1234, base: 0.98, altMin: 0.16, altMax: 0.42, cor: p === 'dia' ? 'rgba(70,92,128,.85)' : 'rgba(30,38,78,.9)', janela: 0.35 },
                 { semente: 9876, base: 1.0, altMin: 0.22, altMax: 0.58, cor: p === 'dia' && e !== 'chuva' ? '#2c3e63' : '#0b1029', janela: 1 }
@@ -1594,7 +1602,7 @@
                         const ax = x + bw / 2;
                         ctx.strokeStyle = cam.cor; ctx.lineWidth = 2;
                         ctx.beginPath(); ctx.moveTo(ax, by); ctx.lineTo(ax, by - 22); ctx.stroke();
-                        cidadeClima.antenas.push({ x: ax, y: by - 24, fase: rng() * 6.28 });
+                        palco.antenas.push({ x: ax, y: by - 24, fase: rng() * 6.28 });
                     }
                     // Janelas: acesas à noite, reflexo de vidro de dia.
                     const cols = Math.max(2, Math.floor(bw / 13)), rows = Math.max(3, Math.floor(bh / 17));
@@ -1616,36 +1624,45 @@
             g.addColorStop(1, e === 'chuva' ? 'rgba(90,140,220,.35)' : 'rgba(176,26,122,.22)');
             ctx.fillStyle = g; ctx.fillRect(0, h * 0.94, w, h * 0.06);
         }
-        function prepararCidade() {
-            const palco = document.getElementById('palco-clipe');
-            const canvas = document.getElementById('cidade-clima-canvas');
-            if (!palco || !canvas) return false;
-            const w = palco.clientWidth, h = palco.clientHeight;
-            if (!w || !h) return false;
+        function prepararPalco(palco) {
+            const container = document.getElementById(palco.containerId);
+            const canvas = document.getElementById(palco.canvasId);
+            if (!container || !canvas) { palco.pronto = false; return false; }
+            // Topo: só no PC (no celular o banner já ocupa a largura toda).
+            if (palco.somenteDesktop && window.innerWidth <= 768) { palco.pronto = false; return false; }
+            const w = container.clientWidth, h = container.clientHeight;
+            if (!w || !h) { palco.pronto = false; return false; }
             const dpr = Math.min(window.devicePixelRatio || 1, w < 640 ? 1.25 : 1.5);
-            cidadeClima.largura = w; cidadeClima.altura = h; cidadeClima.dpr = dpr;
+            palco.largura = w; palco.altura = h; palco.dpr = dpr;
             canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
             const mk = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
-            const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h); cidadeClima.ceuCanvas = ceuC;
-            const [cidC, cidX] = mk(); desenharPredios(cidX, w, h); cidadeClima.cidadeCanvas = cidC;
+            const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h); palco.ceuCanvas = ceuC;
+            const [cidC, cidX] = mk(); desenharPredios(cidX, w, h, palco); palco.cidadeCanvas = cidC;
             const rng = rngCidade(4242);
-            cidadeClima.estrelas = Array.from({ length: Math.min(110, Math.floor(w / 11)) }, () => ({ x: rng() * w, y: rng() * h * 0.55, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
-            cidadeClima.nuvens = Array.from({ length: 6 }, (_, i) => ({ x: rng() * w, y: h * (0.04 + rng() * 0.22), esc: 0.7 + rng() * 1.1, vel: 3 + rng() * 6, camada: i % 2 }));
-            cidadeClima.gotas = Array.from({ length: Math.min(130, Math.floor(w / 8)) }, () => ({ x: rng() * (w + 60), y: rng() * h, vel: 420 + rng() * 320, tam: 9 + rng() * 10 }));
+            palco.estrelas = Array.from({ length: Math.min(110, Math.floor(w / 11)) }, () => ({ x: rng() * w, y: rng() * h * 0.55, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
+            palco.nuvens = Array.from({ length: 6 }, (_, i) => ({ x: rng() * w, y: h * (0.04 + rng() * 0.22), esc: 0.7 + rng() * 1.1, vel: 3 + rng() * 6, camada: i % 2 }));
+            palco.gotas = Array.from({ length: Math.min(130, Math.floor(w / 8)) }, () => ({ x: rng() * (w + 60), y: rng() * h, vel: 420 + rng() * 320, tam: 9 + rng() * 10 }));
+            palco.pronto = true;
             return true;
         }
+        function prepararCidade() {
+            return cidadeClima.palcos.map(prepararPalco).some(Boolean);
+        }
         function desenharCidade(agora) {
-            const canvas = document.getElementById('cidade-clima-canvas');
-            if (!canvas || !cidadeClima.ceuCanvas) return;
+            cidadeClima.palcos.forEach(palco => { if (palco.pronto && palco.naTela) desenharPalco(palco, agora); });
+        }
+        function desenharPalco(palco, agora) {
+            const canvas = document.getElementById(palco.canvasId);
+            if (!canvas || !palco.ceuCanvas) return;
             const ctx = canvas.getContext('2d');
-            const w = cidadeClima.largura, h = cidadeClima.altura, dpr = cidadeClima.dpr;
+            const w = palco.largura, h = palco.altura, dpr = palco.dpr;
             const t = agora / 1000, p = cidadeClima.periodo, e = cidadeClima.efeito;
             ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.drawImage(cidadeClima.ceuCanvas, 0, 0);
+            ctx.drawImage(palco.ceuCanvas, 0, 0);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             // Estrelas piscando (noite/entardecer sem chuva nem neblina).
             if ((p === 'noite' || p === 'entardecer') && e !== 'chuva' && e !== 'neblina') {
-                cidadeClima.estrelas.forEach(s => {
+                palco.estrelas.forEach(s => {
                     ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.9 + s.fase));
                     ctx.fillStyle = '#fff';
                     ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
@@ -1655,7 +1672,7 @@
             // Nuvens à deriva (mais e mais escuras na chuva/nublado).
             const qtdNuvens = e === 'chuva' ? 6 : (e === 'nublado' || e === 'neblina') ? 5 : 3;
             ctx.fillStyle = e === 'chuva' ? 'rgba(38,48,72,.88)' : (p === 'noite' ? 'rgba(24,30,64,.75)' : 'rgba(255,255,255,.82)');
-            cidadeClima.nuvens.slice(0, qtdNuvens).forEach(n => {
+            palco.nuvens.slice(0, qtdNuvens).forEach(n => {
                 const nx = ((n.x + t * n.vel) % (w + 260)) - 130;
                 const s = n.esc * (w < 520 ? 0.75 : 1);
                 ctx.beginPath();
@@ -1665,10 +1682,10 @@
                 ctx.fill();
             });
             ctx.setTransform(1, 0, 0, 1, 0, 0);
-            ctx.drawImage(cidadeClima.cidadeCanvas, 0, 0);
+            ctx.drawImage(palco.cidadeCanvas, 0, 0);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
             // Luz vermelha das antenas piscando.
-            cidadeClima.antenas.forEach(a => {
+            palco.antenas.forEach(a => {
                 if (Math.sin(t * 2.2 + a.fase) > 0.25) {
                     ctx.fillStyle = 'rgba(255,60,60,.95)';
                     ctx.shadowColor = 'rgba(255,0,0,.9)'; ctx.shadowBlur = 8;
@@ -1678,7 +1695,7 @@
             });
             if (e === 'chuva') {
                 ctx.strokeStyle = 'rgba(180,215,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath();
-                cidadeClima.gotas.forEach(g => {
+                palco.gotas.forEach(g => {
                     const gy = (g.y + t * g.vel) % (h + 30);
                     const gx = g.x - gy * 0.12;
                     ctx.moveTo(gx, gy); ctx.lineTo(gx - 2.5, gy + g.tam);
@@ -1716,7 +1733,7 @@
         }
         function loopCidade(agora) {
             cidadeClima.raf = 0;
-            if (!cidadeClima.visivel || !cidadeClima.naTela) return;
+            if (!cidadeClima.visivel || !cidadeClima.palcos.some(p => p.pronto && p.naTela)) return;
             if (agora - cidadeClima.ultimoFrame >= 50) { // ~20fps: suave e leve
                 cidadeClima.ultimoFrame = agora;
                 desenharCidade(agora);
@@ -1725,7 +1742,7 @@
         }
         function ligarCidade() {
             if (cidadeClima.reduzMovimento) { desenharCidade(performance.now()); return; }
-            if (!cidadeClima.raf && cidadeClima.visivel && cidadeClima.naTela) {
+            if (!cidadeClima.raf && cidadeClima.visivel && cidadeClima.palcos.some(p => p.pronto && p.naTela)) {
                 cidadeClima.raf = requestAnimationFrame(loopCidade);
             }
         }
@@ -1748,19 +1765,25 @@
             if (prepararCidade()) { desenharCidade(performance.now()); ligarCidade(); }
         }
         (function iniciarCidadeClima() {
-            const palco = document.getElementById('palco-clipe');
-            if (!palco) return;
+            if (!document.getElementById('palco-clipe')) return;
             atualizarCidadeClima();
             document.addEventListener('visibilitychange', () => {
                 cidadeClima.visivel = !document.hidden;
                 if (cidadeClima.visivel) ligarCidade();
             });
             if ('IntersectionObserver' in window) {
-                new IntersectionObserver(entradas => {
-                    cidadeClima.naTela = entradas[0].isIntersecting;
-                    if (cidadeClima.naTela) ligarCidade();
-                }, { threshold: 0.02 }).observe(palco);
+                cidadeClima.palcos.forEach(palco => {
+                    const container = document.getElementById(palco.containerId);
+                    if (!container) return;
+                    new IntersectionObserver(entradas => {
+                        palco.naTela = entradas[0].isIntersecting;
+                        if (palco.naTela) { desenharCidade(performance.now()); ligarCidade(); }
+                    }, { threshold: 0.02 }).observe(container);
+                });
             }
+            // A altura do topo só fecha quando a imagem do banner carrega.
+            const bannerImg = document.querySelector('#banner-topo img');
+            if (bannerImg && !bannerImg.complete) bannerImg.addEventListener('load', () => atualizarCidadeClima());
             let timerResize = 0;
             window.addEventListener('resize', () => {
                 clearTimeout(timerResize);
