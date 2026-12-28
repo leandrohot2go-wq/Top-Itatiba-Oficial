@@ -118,11 +118,54 @@
 
         /* CIDADE COM CLIMA: skyline de Itatiba desenhado no canvas único
            do palco (muda com horário + clima real). */
-        .palco-clipe { position: relative; z-index: 2; padding: 0 0 38px; }
+        .palco-clipe { position: relative; z-index: 2; padding: 0 0 22px; }
         .palco-clipe-conteudo { position: relative; z-index: 2; }
-        .cidade-clima-badge { position: absolute; left: 12px; bottom: 8px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; pointer-events: none; font-size: 11px; font-weight: 800; letter-spacing: .4px; color: #ffe9f6; background: rgba(5,8,22,.55); border: 1px solid rgba(255,77,184,.45); border-radius: 999px; padding: 4px 11px; backdrop-filter: blur(4px); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
-        .cidade-clima-badge .icone-svg { width: 14px; height: 14px; color: #ffd166; }
-        @media (max-width: 480px) { .palco-clipe { padding-bottom: 36px; } .cidade-clima-badge { left: 8px; font-size: 10px; } }
+        /* Card de clima: em telas largas fica ao lado do clipe; nas
+           demais entra no fluxo, abaixo do clipe, sem cobrir nada. */
+        .cidade-clima-card { position: relative; z-index: 3; box-sizing: border-box; width: min(620px, calc(100% - 24px)); margin: 14px auto 0; padding: 16px 18px; display: flex; align-items: center; gap: 16px; pointer-events: none; color: #fff; border: 1px solid rgba(255,255,255,.32); border-radius: 24px; background: linear-gradient(125deg, rgba(176,26,122,.88) 0%, rgba(46,0,62,.90) 48%, rgba(10,14,39,.92) 100%); box-shadow: 0 14px 34px rgba(0,0,0,.48), 0 0 24px rgba(255,0,170,.34), inset 0 1px 0 rgba(255,255,255,.42); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); overflow: hidden; isolation: isolate; }
+        .cidade-clima-card::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(105deg, transparent 0%, transparent 36%, rgba(255,255,255,.24) 50%, transparent 64%); transform: translateX(-130%); animation: clima-card-brilho 5.2s ease-in-out infinite; }
+        .cidade-clima-card::after { content: ""; position: absolute; left: 18px; right: 18px; bottom: 0; height: 3px; border-radius: 999px 999px 0 0; background: linear-gradient(90deg, var(--dourado), #ff4db8, var(--roxo-neon), var(--dourado)); background-size: 220% 100%; animation: nav-linha-neon 4.5s linear infinite; }
+        @keyframes clima-card-brilho { 0% { transform: translateX(-130%); } 52%, 100% { transform: translateX(130%); } }
+        .clima-card-icone { position: relative; z-index: 1; flex: 0 0 auto; width: 76px; height: 76px; display: grid; place-items: center; border-radius: 50%; color: #ffd166; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.42), rgba(255,209,102,.18) 42%, rgba(5,8,22,.38) 78%); border: 1px solid rgba(255,209,102,.72); box-shadow: 0 0 22px rgba(255,209,102,.38), inset 0 1px 0 rgba(255,255,255,.55); }
+        .clima-card-icone .icone-svg { width: 46px; height: 46px; filter: drop-shadow(0 0 8px rgba(255,209,102,.82)); }
+        .clima-card-texto { position: relative; z-index: 1; min-width: 0; flex: 1 1 auto; }
+        .clima-card-topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+        .clima-card-cidade { font-size: 12px; font-weight: 950; letter-spacing: 1.6px; text-transform: uppercase; color: #ffd166; text-shadow: 0 1px 4px rgba(0,0,0,.55); }
+        .clima-card-temp { font-size: 46px; line-height: .95; font-weight: 950; letter-spacing: -1px; text-shadow: 0 3px 12px rgba(0,0,0,.52), 0 0 18px rgba(255,77,184,.42); }
+        .clima-card-condicao { margin-top: 3px; font-size: 17px; line-height: 1.2; font-weight: 850; text-transform: capitalize; color: #ffe9f6; }
+        .clima-card-meta { margin-top: 3px; font-size: 12px; line-height: 1.35; font-weight: 700; color: rgba(255,255,255,.82); }
+        .clima-card-dica { position: relative; z-index: 1; flex: 0 1 210px; display: flex; align-items: center; gap: 9px; padding: 11px 13px; border-radius: 17px; background: rgba(5,8,22,.48); border: 1px solid rgba(0,255,85,.42); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 16px rgba(0,255,85,.16); font-size: 13px; line-height: 1.3; font-weight: 850; color: #eafff1; }
+        .clima-card-dica .icone-svg { flex: 0 0 auto; width: 25px; height: 25px; color: var(--verde-whatsapp); filter: drop-shadow(0 0 7px rgba(0,255,85,.72)); }
+        @media (min-width: 1220px) {
+            .palco-clipe { padding-bottom: 30px; }
+            .cidade-clima-card { position: absolute; top: 72px; right: max(20px, calc((100vw - 1220px) / 2 + 20px)); width: 224px; margin: 0; padding: 18px; flex-direction: column; align-items: stretch; gap: 13px; text-align: center; }
+            .clima-card-icone { width: 82px; height: 82px; margin: 0 auto; }
+            .clima-card-icone .icone-svg { width: 50px; height: 50px; }
+            .clima-card-topo { flex-direction: column; align-items: center; gap: 5px; }
+            .clima-card-temp { font-size: 54px; }
+            .clima-card-dica { flex-basis: auto; justify-content: center; text-align: left; }
+        }
+        @media (max-width: 600px) {
+            .palco-clipe { padding-bottom: 18px; }
+            .cidade-clima-card { width: calc(100% - 20px); margin-top: 12px; padding: 14px; gap: 12px; border-radius: 21px; }
+            .clima-card-icone { width: 62px; height: 62px; }
+            .clima-card-icone .icone-svg { width: 38px; height: 38px; }
+            .clima-card-temp { font-size: 38px; }
+            .clima-card-condicao { font-size: 15px; }
+            .clima-card-dica { flex-basis: 128px; padding: 9px 10px; font-size: 11px; border-radius: 15px; }
+            .clima-card-dica .icone-svg { width: 21px; height: 21px; }
+        }
+        @media (max-width: 390px) {
+            .cidade-clima-card { gap: 10px; padding: 12px; }
+            .clima-card-icone { width: 54px; height: 54px; }
+            .clima-card-icone .icone-svg { width: 33px; height: 33px; }
+            .clima-card-cidade { font-size: 10px; letter-spacing: 1.1px; }
+            .clima-card-temp { font-size: 33px; }
+            .clima-card-condicao { font-size: 13px; }
+            .clima-card-meta { font-size: 10px; }
+            .clima-card-dica { flex-basis: 104px; gap: 6px; padding: 8px; font-size: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .cidade-clima-card::before, .cidade-clima-card::after { animation: none; } }
         .video-embed-container { max-width: 600px; margin: 4px auto 10px; padding: 0 10px; }
         .video-embed { position: relative; padding-bottom: 100%; height: 0; overflow: hidden; background: #000; border: 3px solid var(--magenta); box-shadow: 0 0 20px var(--magenta); border-radius: 15px; animation: video-glow 5s infinite alternate; transition: border-color 1s ease, box-shadow 1s ease; }
         @media (min-width: 768px) { .video-embed-container { max-width: 700px; } .video-embed { padding-bottom: 50%; } }
@@ -467,7 +510,21 @@
                     </div>
                 </div>
             </div>
-            <div class="cidade-clima-badge" id="cidade-clima-badge">Itatiba</div>
+            <div class="cidade-clima-card" id="cidade-clima-card" aria-label="Clima atual em Itatiba" aria-live="polite">
+                <div class="clima-card-icone" id="clima-card-icone" aria-hidden="true"></div>
+                <div class="clima-card-texto">
+                    <div class="clima-card-topo">
+                        <span class="clima-card-cidade">Clima em Itatiba</span>
+                        <span class="clima-card-temp" id="clima-card-temp">--°C</span>
+                    </div>
+                    <div class="clima-card-condicao" id="clima-card-condicao">Buscando o clima…</div>
+                    <div class="clima-card-meta" id="clima-card-meta">Temperatura e condição em tempo real</div>
+                </div>
+                <div class="clima-card-dica">
+                    <svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.7"/><path d="m10.5 20 2-4.2-2.2-2.1.8-3.4 3 1.5 2.4 2.2"/><path d="m11.1 10.3-2.6 1.2-2 .2"/><path d="m12.5 15.8 2.7 1.4 1 3.3"/><path d="m8.3 13.7-2 3.1"/></svg>
+                    <span id="clima-card-dica">Dica de treino ao ar livre</span>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1872,14 +1929,28 @@
             }
             cidadeClima.periodo = periodoDoDia(horaItatiba());
             cidadeClima.efeito = efeitoDoClima(cidadeClima.codigo, cidadeClima.temp);
-            const badge = document.getElementById('cidade-clima-badge');
-            if (badge) {
+            const cardClima = document.getElementById('cidade-clima-card');
+            if (cardClima) {
                 const rotuloPeriodo = { amanhecer: 'amanhecendo', dia: 'dia', entardecer: 'entardecer', noite: 'noite' }[cidadeClima.periodo];
-                const partes = ['Itatiba'];
-                if (cidadeClima.temp !== null) partes.push(cidadeClima.temp + '°C');
-                partes.push(cidadeClima.condicao || rotuloPeriodo);
                 const icone = cidadeClima.icone || iconeClima(cidadeClima.codigo, cidadeClima.periodo !== 'noite')[0];
-                badge.innerHTML = icone + '<span>' + partes.join(' • ') + '</span>';
+                const iconeEl = document.getElementById('clima-card-icone');
+                const tempEl = document.getElementById('clima-card-temp');
+                const condicaoEl = document.getElementById('clima-card-condicao');
+                const metaEl = document.getElementById('clima-card-meta');
+                const dicaEl = document.getElementById('clima-card-dica');
+                if (iconeEl) iconeEl.innerHTML = icone;
+                if (tempEl) tempEl.textContent = cidadeClima.temp !== null ? cidadeClima.temp + '°C' : '--°C';
+                if (condicaoEl) condicaoEl.textContent = cidadeClima.condicao || rotuloPeriodo;
+                if (metaEl) {
+                    const meta = [];
+                    if (cidadeClima.sensacao !== null) meta.push('sensação de ' + cidadeClima.sensacao + '°C');
+                    if (cidadeClima.umidade !== null) meta.push(rotuloUmidade(cidadeClima.umidade) + ' (' + cidadeClima.umidade + '%)');
+                    if (cidadeClima.vento !== null) meta.push('vento ' + cidadeClima.vento + ' km/h');
+                    metaEl.textContent = meta.length ? meta.join(' • ') : 'Temperatura e condição em tempo real';
+                }
+                if (dicaEl) dicaEl.textContent = cidadeClima.temp !== null
+                    ? dicaExercicioClima()
+                    : 'Dica de treino ao ar livre';
             }
             renderizarLetreiro();
             if (prepararCidade()) { desenharCidade(performance.now()); ligarCidade(); }
