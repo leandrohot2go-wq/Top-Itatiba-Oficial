@@ -43,12 +43,23 @@
         .firework { position: fixed; width: 4px; height: 4px; border-radius: 50%; z-index: 9999; pointer-events: none; }
         @keyframes explode { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(30); opacity: 0; } }
         
-        .noticias-ticker { background: #000; color: var(--dourado); padding: 10px 0; border-bottom: 2px solid var(--magenta); overflow: hidden; white-space: nowrap; font-weight: bold; font-size: 14px; text-transform: uppercase; display: flex; z-index: 900; }
-        .ticker-label { background: var(--magenta); color: white; padding: 0 15px; z-index: 10; position: relative; box-shadow: 5px 0 10px rgba(0,0,0,0.5); display: flex; align-items: center; animation: pisca-plantao 1s infinite alternate; }
-        @keyframes pisca-plantao { 0% { background: var(--magenta); box-shadow: 0 0 5px var(--magenta); } 100% { background: var(--vermelho-no-ar); box-shadow: 0 0 20px var(--vermelho-no-ar); } }
-        .ticker-content { display: inline-block; padding-left: 100%; animation: ticker-move 90s linear infinite; }
-        @keyframes ticker-move { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
-        .noticia-item { display: inline-block; padding: 0 50px; } .noticia-item span { color: var(--magenta); margin-right: 8px; }
+        /* PLANTÃO TOP: pill neon logo abaixo do menu, acima do banner */
+        .noticias-ticker { position: relative; z-index: 900; display: flex; align-items: stretch; gap: 6px; width: min(1180px, calc(100% - 24px)); min-height: 46px; margin: 12px auto; padding: 5px; box-sizing: border-box; overflow: hidden; white-space: nowrap; color: #fff; font-size: 14px; font-weight: 800; letter-spacing: .35px; text-transform: uppercase; border: 1px solid rgba(255,255,255,.28); border-radius: 999px; background: linear-gradient(100deg, #ff1744 0%, var(--magenta) 34%, var(--roxo-neon) 68%, var(--dourado) 115%); background-size: 180% 100%; box-shadow: 0 8px 28px rgba(0,0,0,.55), 0 0 22px rgba(255,0,170,.38), inset 0 1px 0 rgba(255,255,255,.45); animation: plantao-fundo 7s ease-in-out infinite alternate; }
+        .noticias-ticker::before { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(105deg, transparent 0%, transparent 38%, rgba(255,255,255,.28) 50%, transparent 62%); transform: translateX(-130%); animation: plantao-brilho 4.6s ease-in-out infinite; }
+        .ticker-label { position: relative; z-index: 2; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 9px; padding: 0 19px; color: #fff; font-size: 13px; font-weight: 950; letter-spacing: 1.1px; text-shadow: 0 1px 4px rgba(0,0,0,.55); background: rgba(55,0,35,.24); border: 1px solid rgba(255,255,255,.38); border-radius: 999px; box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 3px 12px rgba(0,0,0,.25); }
+        .ticker-dot { width: 9px; height: 9px; flex: 0 0 auto; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(255,255,255,.18), 0 0 14px #fff; animation: plantao-ponto 1.15s ease-in-out infinite alternate; }
+        .ticker-viewport { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; overflow: hidden; border-radius: 999px; background: linear-gradient(90deg, rgba(5,8,22,.88), rgba(24,5,38,.82)); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 18px rgba(0,0,0,.45); -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 44px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 30px, #000 calc(100% - 44px), transparent 100%); }
+        .ticker-content { display: inline-flex; align-items: center; width: max-content; min-width: 100%; will-change: transform; animation: ticker-move 62s linear infinite; }
+        .noticias-ticker:hover .ticker-content { animation-play-state: paused; }
+        @keyframes plantao-fundo { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+        @keyframes plantao-brilho { 0% { transform: translateX(-130%); } 48%, 100% { transform: translateX(130%); } }
+        @keyframes plantao-ponto { 0% { transform: scale(.82); opacity: .72; } 100% { transform: scale(1.12); opacity: 1; } }
+        @keyframes ticker-move { 0% { transform: translateX(0); } 100% { transform: translateX(-25%); } }
+        .noticia-item { display: inline-flex; align-items: center; gap: 8px; padding: 0 38px; color: #fff8fc; line-height: 1.25; text-shadow: 0 1px 4px rgba(0,0,0,.85), 0 0 10px rgba(255,77,184,.28); }
+        .noticia-item::after { content: ""; width: 6px; height: 6px; flex: 0 0 auto; margin-left: 30px; border-radius: 50%; background: var(--dourado); box-shadow: 0 0 10px var(--dourado); }
+        .noticia-item span { color: #ffd166; font-weight: 950; }
+        @media (max-width: 600px) { .noticias-ticker { width: calc(100% - 16px); min-height: 42px; margin: 8px auto 10px; padding: 4px; gap: 4px; font-size: 12px; } .ticker-label { gap: 7px; padding: 0 12px; font-size: 10px; letter-spacing: .8px; } .ticker-dot { width: 7px; height: 7px; } .noticia-item { padding: 0 24px; } .noticia-item::after { margin-left: 18px; } }
+        @media (prefers-reduced-motion: reduce) { .noticias-ticker, .noticias-ticker::before, .ticker-dot, .ticker-content { animation: none; } .ticker-viewport { overflow-x: auto; scrollbar-width: none; } .ticker-viewport::-webkit-scrollbar { display: none; } }
 
         /* Menu no topo da página, fixo ao rolar, com brilho neon passando */
         html { scroll-padding-top: 84px; }
@@ -425,14 +436,16 @@
         <button type="button" class="btn-sair-top" onclick="sairDoAplicativo()" aria-label="Sair do aplicativo" title="Sair"><span class="sair-icone" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg></span>Sair</button>
     </nav>
 
-    <div class="banner-container" id="banner-topo"><canvas id="banner-cidade-canvas" aria-hidden="true"></canvas><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
-
-    <div class="noticias-ticker">
-        <div class="ticker-label">PLANTÃO TOP</div>
-        <div class="ticker-content">
-            <span class="noticia-item">Carregando notícias...</span>
+    <div class="noticias-ticker" aria-label="Plantão Top">
+        <div class="ticker-label"><span class="ticker-dot" aria-hidden="true"></span>PLANTÃO TOP</div>
+        <div class="ticker-viewport">
+            <div class="ticker-content">
+                <span class="noticia-item">Carregando notícias...</span><span class="noticia-item">Carregando notícias...</span><span class="noticia-item">Carregando notícias...</span><span class="noticia-item">Carregando notícias...</span>
+            </div>
         </div>
     </div>
+
+    <div class="banner-container" id="banner-topo"><canvas id="banner-cidade-canvas" aria-hidden="true"></canvas><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
 
     <div class="palco-clipe" id="palco-clipe">
         <canvas id="cidade-clima-canvas" aria-hidden="true"></canvas>
@@ -2110,7 +2123,9 @@
                 // mesmo comprimento da anterior também precisa trocar.
                 if (textoFinal && ticker.dataset.textoFinal !== textoFinal) {
                     ticker.dataset.textoFinal = textoFinal;
-                    ticker.innerHTML = textoFinal + textoFinal;
+                    // Quatro cópias permitem o loop contínuo de -25% sem
+                    // deixar buraco, mesmo com mensagem curta ou tela larga.
+                    ticker.innerHTML = textoFinal.repeat(4);
                 }
             }).catch(e => console.log("Erro config"));
         }
