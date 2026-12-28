@@ -22,17 +22,17 @@ messaging.onBackgroundMessage((payload) => {
     badge: 'logo.png',
     tag: 'top-aviso',
     renotify: true,
-    data: { url: './' }
+    data: { url: (payload.data && payload.data.url) || './index.html' }
   };
-  self.registration.showNotification(notificationTitle, notificationOptions);
+  return self.registration.showNotification(notificationTitle, notificationOptions);
 });
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const destino = (event.notification.data && event.notification.data.url) || './';
+  const destino = (event.notification.data && event.notification.data.url) || './index.html';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const c of lista) {
-        if (new URL(c.url).origin === self.location.origin && 'focus' in c) return c.focus();
+        if (new URL(c.url).origin === self.location.origin && !/admin\.html$/.test(new URL(c.url).pathname) && 'focus' in c) return c.focus();
       }
       return clients.openWindow(destino);
     })

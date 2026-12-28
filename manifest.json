@@ -1,21 +1,42 @@
 {
-  "name": "Rádio Top Itatiba FM",
-  "short_name": "Top Itatiba",
-  "description": "A Sua Rádio! Ouça ao vivo a melhor programação de Itatiba e Região.",
-  "lang": "pt-BR",
-  "id": "./index.html",
-  "start_url": "./index.html",
-  "scope": "./index.html",
-  "display": "standalone",
   "background_color": "#050816",
-  "theme_color": "#b01a7a",
-  "orientation": "portrait",
+  "categories": [
+    "music",
+    "entertainment"
+  ],
+  "description": "A Sua Rádio! Ouça ao vivo a melhor programação de Itatiba e Região.",
+  "dir": "ltr",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "icons": [
     {
-      "src": "top1.jpg",
+      "purpose": "any maskable",
+      "sizes": "any",
+      "src": "icon-radio.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "any",
+      "sizes": "300x300",
+      "src": "logo.png",
+      "type": "image/jpeg"
+    },
+    {
+      "purpose": "any maskable",
       "sizes": "512x512",
-      "type": "image/jpg",
-      "purpose": "any maskable"
+      "src": "top1.jpg",
+      "type": "image/jpeg"
     }
-  ]
+  ],
+  "id": "./index.html",
+  "lang": "pt-BR",
+  "name": "Rádio Top Itatiba FM",
+  "orientation": "portrait",
+  "scope": "./index.html",
+  "short_name": "Top Itatiba",
+  "start_url": "./index.html",
+  "theme_color": "#b01a7a"
 }

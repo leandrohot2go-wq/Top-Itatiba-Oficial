@@ -1,4 +1,6 @@
-// Rádio Top Itatiba — Service Worker v4
+// Rádio Top Itatiba — Service Worker v5
+// v5: ícone próprio da rádio no cache e arquivos de push/manifesto
+// fora do cache, pra atualização chegar sem ficar presa em versão velha.
 // v4: separação total do app admin (mesma origem): só apaga caches
 // top-itatiba-* antigos (nunca top-admin-*) e não intercepta
 // admin.html nem arquivos do painel.
@@ -7,12 +9,13 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v4';
+const cacheName = 'top-itatiba-v5';
 
 const staticAssets = [
   './top1.jpg',
   './banner.jpg',
-  './logo.png'
+  './logo.png',
+  './icon-radio.svg'
 ];
 
 self.addEventListener('install', event => {
@@ -40,7 +43,7 @@ self.addEventListener('fetch', event => {
   // planilha e qualquer API externa passam direto, sem interferência.
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
   // Painel admin é outro app: nunca interceptar nem cachear aqui.
-  if (/\/(admin\.html|manifest-admin\.json|sw-admin\.js|icon-admin[^/]*)$/.test(url.pathname)) return;
+  if (/\/(admin\.html|manifest-admin\.json|sw-admin\.js|icon-admin[^/]*|manifest\.json|firebase-messaging-sw\.js)$/.test(url.pathname)) return;
   if (req.headers.has('range')) return;
 
   const isHTML = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
@@ -77,7 +80,7 @@ self.addEventListener('fetch', event => {
 // Clique na notificação (música/push): foca o app aberto ou abre o site.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  const destino = (event.notification.data && event.notification.data.url) || './';
+  const destino = (event.notification.data && event.notification.data.url) || './index.html';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
       for (const c of lista) {

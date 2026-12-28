@@ -4,15 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="google-site-verification" content="sNVMg_J8ppGagpGgbVNzwkEAia307XEJgFhjRFnT3fY" />
+    <link rel="icon" type="image/svg+xml" href="icon-radio.svg">
     <link rel="icon" type="image/jpeg" href="logo.png">
     <!-- PWA da rádio: manifest/id/scope próprios (só index.html),
-         separados do app admin (manifest-admin.json / admin.html). -->
+         separados do app admin (manifest-admin.json / admin.html).
+         No iPhone, o ícone da Tela de Início vem do apple-touch-icon;
+         sem ele o iOS usa uma captura da página. -->
     <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
     <meta name="theme-color" content="#b01a7a">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Top Itatiba">
+    <meta name="format-detection" content="telephone=no">
     <title>Rádio Top Itatiba FM - 91.5</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js"></script>
     <script>
@@ -212,6 +217,26 @@
         @keyframes pulse-beat { 0% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } 50% { transform: scale(1.08); box-shadow: 0 0 60px var(--roxo-neon); } 100% { transform: scale(1); box-shadow: 0 0 30px var(--magenta); } }
         .btn-entrar-top { position: relative; background: var(--magenta); color: white; padding: 18px 60px; border-radius: 50px; font-size: 20px; font-weight: 900; text-decoration: none; border: none; cursor: pointer; box-shadow: 0 0 30px var(--magenta); text-transform: uppercase; overflow: hidden; letter-spacing: 2px; transition: 0.3s; }
         .btn-entrar-top:hover { transform: scale(1.1); box-shadow: 0 0 60px var(--magenta), 0 0 20px var(--roxo-neon); }
+
+        /* iPhone: web push só existe no app da Tela de Início (iOS 16.4+).
+           Cartão discreto, acima da splash, só aparece via JS no iOS. */
+        .aviso-ios { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 60001; max-width: 520px; margin: 0 auto; box-sizing: border-box; display: none; gap: 12px; align-items: flex-start; text-align: left; color: #fff; background: linear-gradient(145deg, rgba(42,10,74,.97), rgba(5,8,22,.97)); border: 1px solid rgba(255,77,184,.75); border-radius: 20px; padding: 15px 42px 15px 15px; box-shadow: 0 14px 42px rgba(0,0,0,.62), 0 0 24px rgba(176,26,122,.45); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 14px; line-height: 1.45; }
+        .aviso-ios.mostrar { display: flex; animation: avisoIosEntrar .45s cubic-bezier(.22,.8,.35,1) both; }
+        @keyframes avisoIosEntrar { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+        .aviso-ios-icone { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--magenta), var(--roxo-neon)); box-shadow: 0 0 16px rgba(255,0,170,.55); }
+        .aviso-ios-icone svg { width: 24px; height: 24px; display: block; }
+        .aviso-ios h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.25; letter-spacing: .2px; }
+        .aviso-ios p { margin: 0; color: #eadff5; }
+        .aviso-ios strong { color: #fff; }
+        .aviso-ios .passos-ios { margin: 8px 0 0; padding-left: 20px; color: #eadff5; }
+        .aviso-ios .passos-ios li { margin: 3px 0; }
+        .aviso-ios-fechar { position: absolute; top: 7px; right: 9px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(255,255,255,.08); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .aviso-ios-acao { margin-top: 11px; border: 0; border-radius: 999px; padding: 11px 18px; background: linear-gradient(90deg, var(--magenta), var(--roxo-neon)); color: #fff; font: inherit; font-size: 13px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 18px rgba(255,0,170,.45); -webkit-tap-highlight-color: transparent; }
+        .aviso-ios-acao:active { transform: scale(.97); }
+        @media (max-width: 380px) { .aviso-ios { font-size: 13px; padding-left: 12px; } .aviso-ios-icone { width: 36px; height: 36px; } }
+        html.aviso-ios-aberto #splash-screen { padding-bottom: 205px; }
+        html.aviso-ios-aberto body { padding-bottom: 245px; }
+
         /* Voltando do segundo plano com sessão salva: direto no player */
         html.sessao-restaurada #splash-screen { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
         html.sessao-restaurada #reactionMenu { display: block !important; }
@@ -320,6 +345,21 @@
             <button class="btn-entrar-top" onclick="iniciarSite()">ENTRAR AGORA</button>
         </div>
     </div>
+
+    <!-- Preenchido pelo JS somente no iPhone/iPad. No Safari sem instalar,
+         ensina a colocar na Tela de Início; no app instalado, oferece o
+         botão de ativar notificações (o iOS exige toque do usuário). -->
+    <aside id="aviso-ios" class="aviso-ios" role="dialog" aria-live="polite" aria-labelledby="aviso-ios-titulo" hidden>
+        <div class="aviso-ios-icone" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        </div>
+        <div>
+            <h2 id="aviso-ios-titulo">Receba os avisos da Top</h2>
+            <div id="aviso-ios-texto"></div>
+            <button id="aviso-ios-acao" class="aviso-ios-acao" type="button" hidden>Ativar notificações</button>
+        </div>
+        <button class="aviso-ios-fechar" type="button" aria-label="Fechar aviso" onclick="fecharAvisoIOS()">×</button>
+    </aside>
 
     <a href="https://wa.me/5511945914382" class="whatsapp-float" target="_blank">
         <svg style="width:35px;height:35px" viewBox="0 0 24 24"><path fill="currentColor" d="M12.04 2c-5.46 0-9.91 4.45-9.91 9.91 0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.816 9.816 0 0 0 12.04 2m.01 1.67c2.2 0 4.26.86 5.82 2.42a8.225 8.225 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.24 8.23-1.48 0-2.93-.39-4.19-1.14l-.3-.17-3.12.82.83-3.04-.19-.3a8.209 8.209 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.24-8.24m-3.53 2.32c-.13 0-.34.05-.52.25-.19.21-.72.7-.72 1.71s.73 1.99.83 2.12c.11.13 1.44 2.19 3.48 3.07.48.21.86.34 1.15.43.49.15.94.13 1.29.08.39-.06 1.21-.5 1.38-.98.17-.48.17-.89.12-.98-.05-.09-.18-.14-.38-.24s-1.21-.6-1.4-.67c-.18-.07-.32-.1-.46.12-.14.21-.53.67-.65.81-.12.14-.24.16-.44.06s-.83-.31-1.58-.98c-.58-.52-.97-1.16-1.09-1.36-.11-.2-.01-.31.09-.41.09-.09.2-.24.3-.35.1-.11.14-.19.21-.32.07-.13.03-.25-.02-.35-.05-.1-.46-1.1-.63-1.51-.16-.4-.33-.35-.46-.35z"/></svg>
@@ -616,20 +656,169 @@
         // (?action=getPushConfig -> {"vapidKey":"..."}), sem republicar o site.
         const VAPID_KEY = "BIJ1IboSyNpFWRFE5gfOfyzxygQa9eNuJuLO6_wippAC1R3WrDowZN-i2kgSGAKRhbTCt_FNFffCXHl1j1rpcT0";
         let permissaoNotificacaoPedida = false;
-        let pushRegistroTentado = false;
+        let pushRegistroEmAndamento = false;
+        let pushRegistroConcluido = false;
+        let pushOnMessageRegistrado = false;
+        let avisoIOSModo = "";
 
-        function pedirPermissaoNotificacao() {
-            // Só pede uma vez por sessão, só se ainda não decidiu, e só a
-            // partir de gesto do ouvinte (entrar / dar play). Pedir toda
-            // hora ou sem gesto faz o Chrome bloquear/ignorar.
-            if (!("Notification" in window)) return;
-            if (Notification.permission === "granted") { registrarPushFCM(); return; }
-            if (Notification.permission !== "default" || permissaoNotificacaoPedida) return;
+        // iPhone/iPad: o Safari comum NÃO recebe web push. Desde o
+        // iOS/iPadOS 16.4, push só funciona no app adicionado à Tela de
+        // Início e aberto pelo ícone. Por isso detectar os três estados:
+        // Safari sem instalar, app instalado e permissão já decidida.
+        const navegadorIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const safariIOS = navegadorIOS && /WebKit/.test(navigator.userAgent) &&
+            !/(CriOS|FxiOS|EdgiOS|OPiOS|YaBrowser)/.test(navigator.userAgent);
+        const appInstalado = navigator.standalone === true ||
+            (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+        const versaoIOS = (() => {
+            const m = navigator.userAgent.match(/(?:CPU (?:iPhone )?OS|iPhone OS) (\d+)[_.](\d+)/);
+            return m ? (parseInt(m[1], 10) * 100 + parseInt(m[2], 10)) : null;
+        })();
+        const pushSuportado = "Notification" in window && "serviceWorker" in navigator && "PushManager" in window;
+
+        function esconderAvisoIOS() {
+            const aviso = document.getElementById("aviso-ios");
+            if (!aviso) return;
+            aviso.classList.remove("mostrar");
+            aviso.hidden = true;
+            document.documentElement.classList.remove("aviso-ios-aberto");
+            avisoIOSModo = "";
+        }
+
+        function mostrarAvisoIOS(modo) {
+            const aviso = document.getElementById("aviso-ios");
+            const titulo = document.getElementById("aviso-ios-titulo");
+            const texto = document.getElementById("aviso-ios-texto");
+            const acao = document.getElementById("aviso-ios-acao");
+            if (!aviso || !titulo || !texto || !acao) return;
+
+            avisoIOSModo = modo;
+            acao.hidden = true;
+            acao.onclick = null;
+
+            if (modo === "instalar") {
+                titulo.textContent = "📲 Receba os avisos no iPhone";
+                texto.innerHTML =
+                    "<p>No iPhone, as notificações só chegam pelo <strong>app da Tela de Início</strong>:</p>" +
+                    "<ol class=\"passos-ios\">" +
+                    "<li>Toque em <strong>Compartilhar</strong> no Safari;</li>" +
+                    "<li>Escolha <strong>Adicionar à Tela de Início</strong>;</li>" +
+                    "<li>Abra a Top pelo <strong>ícone novo</strong> e autorize as notificações.</li>" +
+                    "</ol>" +
+                    (versaoIOS !== null && versaoIOS < 1604
+                        ? "<p style=\"margin-top:8px\">Também é preciso atualizar o iPhone para o <strong>iOS 16.4 ou mais novo</strong>.</p>"
+                        : "");
+            } else if (modo === "ativar") {
+                titulo.textContent = "🔔 Ative as notificações";
+                texto.innerHTML = "<p>Toque no botão e depois em <strong>Permitir</strong> para receber os avisos e as trocas de música da Top.</p>";
+                acao.textContent = "Ativar notificações";
+                acao.hidden = false;
+                acao.onclick = () => pedirPermissaoNotificacao(true);
+            } else if (modo === "tentar-novamente") {
+                titulo.textContent = "🔔 Quase lá";
+                texto.innerHTML = "<p>A permissão está liberada, mas o registro do aviso falhou. Toque para tentar de novo.</p>";
+                acao.textContent = "Tentar de novo";
+                acao.hidden = false;
+                acao.onclick = () => registrarPushFCM();
+            } else if (modo === "negado") {
+                titulo.textContent = "🔕 Notificações desligadas";
+                texto.innerHTML = "<p>Para ligar: abra <strong>Ajustes → Notificações → Top Itatiba</strong> e permita as notificações.</p>";
+            } else if (modo === "atualizar-ios") {
+                titulo.textContent = "📲 Atualize o iPhone";
+                texto.innerHTML = "<p>As notificações da Top precisam do <strong>iOS 16.4 ou mais novo</strong>. Atualize em <strong>Ajustes → Geral → Atualização de Software</strong>.</p>";
+            } else {
+                return;
+            }
+
+            aviso.hidden = false;
+            document.documentElement.classList.add("aviso-ios-aberto");
+            // Força o navegador a reconhecer a saída do estado hidden
+            // antes de animar a entrada do cartão.
+            requestAnimationFrame(() => aviso.classList.add("mostrar"));
+        }
+
+        function fecharAvisoIOS() {
+            // O passo de instalação não precisa voltar toda hora; já o
+            // botão de ativar reaparece na próxima abertura até liberar.
+            if (avisoIOSModo === "instalar") {
+                try { localStorage.setItem("top-ios-aviso-instalacao", String(Date.now())); } catch (e) {}
+            }
+            esconderAvisoIOS();
+        }
+
+        function configurarAvisoIOS() {
+            if (!navegadorIOS) return;
+
+            if (!appInstalado) {
+                if (!safariIOS) return;
+                let fechadoEm = 0;
+                try { fechadoEm = parseInt(localStorage.getItem("top-ios-aviso-instalacao") || "0", 10) || 0; } catch (e) {}
+                if (Date.now() - fechadoEm > 3 * 24 * 60 * 60 * 1000) mostrarAvisoIOS("instalar");
+                return;
+            }
+
+            if (!pushSuportado) {
+                mostrarAvisoIOS("atualizar-ios");
+            } else if (Notification.permission === "default") {
+                mostrarAvisoIOS("ativar");
+            } else if (Notification.permission === "denied") {
+                mostrarAvisoIOS("negado");
+            } else {
+                esconderAvisoIOS();
+                registrarPushFCM();
+            }
+        }
+
+        function pedirPermissaoNotificacao(forcar) {
+            // No Safari sem instalar não existe permissão pra pedir:
+            // mostra o caminho da Tela de Início em vez de falhar calado.
+            if (navegadorIOS && !appInstalado) {
+                if (safariIOS) mostrarAvisoIOS("instalar");
+                return;
+            }
+            if (!("Notification" in window)) {
+                if (navegadorIOS && appInstalado) mostrarAvisoIOS("atualizar-ios");
+                return;
+            }
+            if (Notification.permission === "granted") {
+                esconderAvisoIOS();
+                registrarPushFCM();
+                return;
+            }
+            if (Notification.permission === "denied") {
+                if (navegadorIOS) mostrarAvisoIOS("negado");
+                return;
+            }
+            if (permissaoNotificacaoPedida && !forcar) return;
             permissaoNotificacaoPedida = true;
+
+            let resultadoTratado = false;
+            const tratarResultado = (resultado) => {
+                if (resultadoTratado) return;
+                resultadoTratado = true;
+                const permissao = resultado || Notification.permission;
+                if (permissao === "granted") {
+                    esconderAvisoIOS();
+                    registrarPushFCM();
+                } else if (permissao === "denied" && navegadorIOS) {
+                    mostrarAvisoIOS("negado");
+                } else if (navegadorIOS && appInstalado) {
+                    mostrarAvisoIOS("ativar");
+                }
+            };
+
             try {
-                const p = Notification.requestPermission();
-                if (p && p.then) p.then((r) => { if (r === "granted") registrarPushFCM(); }).catch(() => {});
-            } catch (e) {}
+                // Safari antigo usa callback; o atual devolve Promise.
+                // Chamar dentro do toque (Entrar/play/botão) é obrigatório.
+                const promessa = Notification.requestPermission(tratarResultado);
+                if (promessa && promessa.then) promessa.then(tratarResultado).catch(() => tratarResultado());
+            } catch (e) {
+                try {
+                    const promessa = Notification.requestPermission();
+                    if (promessa && promessa.then) promessa.then(tratarResultado).catch(() => {});
+                } catch (erro) { console.log("Permissão de notificação não pedida:", erro); }
+            }
         }
 
         function carregarScript(src) {
@@ -640,15 +829,29 @@
             });
         }
 
+        function aguardarServiceWorkerAtivo(registro) {
+            if (!registro || registro.active) return Promise.resolve(registro);
+            const worker = registro.installing || registro.waiting;
+            if (!worker) return Promise.resolve(registro);
+            return new Promise((resolve) => {
+                const limite = setTimeout(() => resolve(registro), 10000);
+                worker.addEventListener("statechange", () => {
+                    if (worker.state === "activated" || worker.state === "redundant") {
+                        clearTimeout(limite);
+                        resolve(registro);
+                    }
+                });
+            });
+        }
+
         // Registra o token FCM deste aparelho e manda pro Apps Script
         // guardar. É esse token que o "enviar_push" do painel precisa
         // pra entregar a notificação. Sem VAPID, não há token: o resto
         // (notificação local de troca de música) funciona mesmo assim.
         async function registrarPushFCM() {
-            if (pushRegistroTentado) return;
-            if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-            if (!("Notification" in window) || Notification.permission !== "granted") return;
-            pushRegistroTentado = true;
+            if (pushRegistroEmAndamento || pushRegistroConcluido) return;
+            if (!pushSuportado || Notification.permission !== "granted") return;
+            pushRegistroEmAndamento = true;
             try {
                 let vapidKey = VAPID_KEY;
                 if (!vapidKey) {
@@ -658,30 +861,49 @@
                         vapidKey = (cfg && cfg.vapidKey) || "";
                     } catch (e) {}
                 }
-                if (!vapidKey) { console.log("Push: falta a chave VAPID (console Firebase ou getPushConfig)."); return; }
+                if (!vapidKey) throw new Error("Falta a chave VAPID do push.");
                 if (!window.firebase) {
                     await carregarScript("https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js");
                     await carregarScript("https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js");
                 }
                 if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-                // Escopo próprio do FCM: não briga com o sw.js do PWA.
-                const registro = await navigator.serviceWorker.register("firebase-messaging-sw.js", {
-                    scope: "firebase-cloud-messaging-push-scope"
-                });
-                const token = await firebase.messaging().getToken({ vapidKey: vapidKey, serviceWorkerRegistration: registro });
-                if (!token) return;
-                // Só reenvia se o token mudou neste aparelho.
-                if (localStorage.getItem("top-push-token") !== token) {
-                    localStorage.setItem("top-push-token", token);
-                    fetch(urlGoogle, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "registrar_token_push", token: token, ua: navigator.userAgent }) }).catch(() => {});
+                if (firebase.messaging.isSupported && !(await firebase.messaging.isSupported())) {
+                    throw new Error("Firebase Messaging não suportado neste navegador.");
                 }
-                // Push com o app aberto/em segundo plano: mostra igual ao fechado.
-                firebase.messaging().onMessage((payload) => {
-                    const n = (payload && (payload.notification || payload.data)) || {};
-                    mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", "top-aviso");
+                const messaging = firebase.messaging();
+                // Escopo próprio do FCM: não briga com o sw.js do PWA.
+                // updateViaCache none evita o iOS reaproveitar SW velho.
+                const registro = await navigator.serviceWorker.register("firebase-messaging-sw.js", {
+                    scope: "firebase-cloud-messaging-push-scope",
+                    updateViaCache: "none"
                 });
-            } catch (e) { console.log("Push FCM não registrado:", e); }
+                await aguardarServiceWorkerAtivo(registro);
+                const token = await messaging.getToken({ vapidKey: vapidKey, serviceWorkerRegistration: registro });
+                if (!token) throw new Error("O Firebase não devolveu token de push.");
+
+                // Reenvia uma vez por abertura: o Apps Script ignora
+                // duplicado, e assim um token perdido no servidor ou um
+                // POST que falhou não deixa o aparelho sem aviso pra sempre.
+                try { localStorage.setItem("top-push-token", token); } catch (e) {}
+                fetch(urlGoogle, { method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "registrar_token_push", token: token, ua: navigator.userAgent }) }).catch(() => {});
+
+                if (!pushOnMessageRegistrado) {
+                    pushOnMessageRegistrado = true;
+                    // Push com o app aberto/em segundo plano: mostra igual ao fechado.
+                    messaging.onMessage((payload) => {
+                        const n = (payload && (payload.notification || payload.data)) || {};
+                        mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", "top-aviso");
+                    });
+                }
+                pushRegistroConcluido = true;
+                esconderAvisoIOS();
+            } catch (e) {
+                console.log("Push FCM não registrado:", e);
+                if (navegadorIOS && appInstalado) mostrarAvisoIOS("tentar-novamente");
+            } finally {
+                pushRegistroEmAndamento = false;
+            }
         }
 
         function mostrarNotificacao(titulo, corpo, icone, tag) {
@@ -693,7 +915,7 @@
                 tag: tag || "top-aviso",
                 renotify: true,
                 vibrate: [200, 100, 200],
-                data: { url: location.href }
+                data: { url: "./index.html" }
             };
             if ("serviceWorker" in navigator) {
                 navigator.serviceWorker.ready
@@ -703,6 +925,9 @@
                 try { new Notification(titulo, opcoes); } catch (e) {}
             }
         }
+
+        configurarAvisoIOS();
+        if (!navegadorIOS && "Notification" in window && Notification.permission === "granted") registrarPushFCM();
 
         let eventoInstalacao;
         window.addEventListener('beforeinstallprompt', (e) => {
