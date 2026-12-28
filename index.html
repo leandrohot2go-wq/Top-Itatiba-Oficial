@@ -2823,7 +2823,74 @@
         }
         setInterval(() => { if (!pularNoLeve('mural', 4)) adicionarMensagemFake(); }, 12000); // no leve, a cada ~48s
 
-        function gerarStory() {
+        // ===== STORY 1080x1920 =====
+        // Arte completa pra postar: capa desfocada de fundo, capa grande
+        // com moldura neon, equalizador, horário/clima de Itatiba, logo
+        // grande e @/site no rodapé. Continua baixando em PNG.
+        function storyRoundRect(ctx, x, y, w, h, r) {
+            const raio = Math.min(r, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + raio, y);
+            ctx.arcTo(x + w, y, x + w, y + h, raio);
+            ctx.arcTo(x + w, y + h, x, y + h, raio);
+            ctx.arcTo(x, y + h, x, y, raio);
+            ctx.arcTo(x, y, x + w, y, raio);
+            ctx.closePath();
+        }
+        function storyDesenharCover(ctx, img, x, y, w, h) {
+            const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+            if (!iw || !ih) return;
+            const escala = Math.max(w / iw, h / ih);
+            const dw = iw * escala, dh = ih * escala;
+            ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        }
+        function storyCarregarImagem(src) {
+            return new Promise(resolve => {
+                if (!src) { resolve(null); return; }
+                const img = new Image();
+                let pronto = false;
+                const fim = valor => { if (!pronto) { pronto = true; resolve(valor); } };
+                img.crossOrigin = 'Anonymous';
+                img.onload = () => fim(img);
+                img.onerror = () => fim(null);
+                setTimeout(() => fim(null), 9000);
+                img.src = src;
+            });
+        }
+        function storyQuebrarTexto(ctx, texto, larguraMax, maxLinhas) {
+            const palavras = String(texto || '').trim().split(/\s+/).filter(Boolean);
+            const linhas = [];
+            let linha = '';
+            palavras.forEach(palavra => {
+                const teste = linha ? linha + ' ' + palavra : palavra;
+                if (ctx.measureText(teste).width <= larguraMax || !linha) linha = teste;
+                else { linhas.push(linha); linha = palavra; }
+            });
+            if (linha) linhas.push(linha);
+            if (linhas.length > maxLinhas) {
+                const cortadas = linhas.slice(0, maxLinhas);
+                let ultima = cortadas[maxLinhas - 1];
+                while (ultima.length > 1 && ctx.measureText(ultima + '…').width > larguraMax) ultima = ultima.slice(0, -1);
+                cortadas[maxLinhas - 1] = ultima.replace(/\s+\S*$/, '') + '…';
+                return cortadas;
+            }
+            return linhas.length ? linhas : ['Rádio Top Itatiba'];
+        }
+        function storyTextoAjustado(ctx, texto, larguraMax, maxLinhas, fonteMax, fonteMin, peso) {
+            let tamanho = fonteMax, linhas = [];
+            while (tamanho >= fonteMin) {
+                ctx.font = peso + ' ' + tamanho + 'px "Arial Black", Arial, sans-serif';
+                linhas = storyQuebrarTexto(ctx, texto, larguraMax, maxLinhas);
+                const cabe = linhas.every(l => ctx.measureText(l).width <= larguraMax);
+                // Só aceita se não precisou cortar com reticências.
+                if (cabe && !linhas.some(l => l.endsWith('…'))) break;
+                tamanho -= 4;
+            }
+            ctx.font = peso + ' ' + tamanho + 'px "Arial Black", Arial, sans-serif';
+            return { linhas: storyQuebrarTexto(ctx, texto, larguraMax, maxLinhas), tamanho };
+        }
+
+        async function gerarStory() {
             const modal = document.getElementById('modal-container');
             const modalTitle = document.getElementById('modal-title');
             const modalBody = document.getElementById('modal-body');
@@ -2834,79 +2901,272 @@
             controls.style.display = 'none';
             modal.style.display = 'flex';
 
-            const nomeMusica = document.getElementById('nome-musica').innerText;
-            const capaSrc = document.getElementById('capa-album-tv').src;
+            const nomeMusica = (document.getElementById('nome-musica').innerText || '').trim();
+            const capaEl = document.getElementById('capa-album-tv');
+            const capaSrc = capaEl ? (capaEl.currentSrc || capaEl.src || '') : '';
 
             const canvas = document.createElement('canvas');
             canvas.width = 1080;
             canvas.height = 1920;
             const ctx = canvas.getContext('2d');
 
-            const grd = ctx.createLinearGradient(0, 0, 0, 1920);
-            grd.addColorStop(0, '#0a0e27');
-            grd.addColorStop(1, '#b01a7a');
-            ctx.fillStyle = grd;
-            ctx.fillRect(0, 0, 1080, 1920);
+            // Capa em alta pelo weserv (CORS liberado, não suja o canvas);
+            // se falhar, tenta a URL direta e por último a logo.
+            const ehLogo = /logo\.png($|\?)/i.test(capaSrc);
+            const capaAlta = (!capaSrc || ehLogo || capaSrc.startsWith('data:'))
+                ? capaSrc
+                : 'https://images.weserv.nl/?url=' + encodeURIComponent(capaSrc.replace(/^https?:\/\//, '')) + '&w=1000&h=1000&fit=cover&output=jpg';
+            const [imgLogo, imgCapaTentativa] = await Promise.all([
+                storyCarregarImagem('logo.png'),
+                storyCarregarImagem(capaAlta)
+            ]);
+            let imgCapa = imgCapaTentativa;
+            if (!imgCapa && capaSrc && capaSrc !== capaAlta) imgCapa = await storyCarregarImagem(capaSrc);
+            if (!imgCapa) imgCapa = imgLogo;
 
-            const imgCapa = new Image();
-            imgCapa.crossOrigin = "Anonymous";
-            imgCapa.src = "https://images.weserv.nl/?url=" + encodeURIComponent(capaSrc.replace('https://', '').replace('http://', ''));
-
-            const imgLogo = new Image();
-            imgLogo.crossOrigin = "Anonymous";
-            imgLogo.src = 'logo.png';
-
-            imgCapa.onload = function() {
-                desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
-            };
-
-            imgCapa.onerror = function() {
-                imgCapa.src = 'logo.png';
-                imgCapa.onload = function() {
-                    desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
-                };
-            };
+            desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
         }
 
         function desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas) {
-            const size = 800;
-            const x = (1080 - size) / 2;
-            const y = (1920 - size) / 2 - 100;
-            
-            ctx.shadowColor = "rgba(0,0,0,0.5)";
-            ctx.shadowBlur = 50;
-            ctx.drawImage(imgCapa, x, y, size, size);
+            const W = 1080, H = 1920, centro = W / 2;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+
+            // Fundo: capa desfocada (reduz e amplia — funciona em todo
+            // aparelho, sem depender de ctx.filter) + véu roxo/magenta.
+            const fundo = ctx.createLinearGradient(0, 0, 0, H);
+            fundo.addColorStop(0, '#070b2e');
+            fundo.addColorStop(0.48, '#2b0650');
+            fundo.addColorStop(1, '#8f1168');
+            ctx.fillStyle = fundo;
+            ctx.fillRect(0, 0, W, H);
+            if (imgCapa) {
+                const mini = document.createElement('canvas');
+                mini.width = 90; mini.height = 160;
+                storyDesenharCover(mini.getContext('2d'), imgCapa, 0, 0, 90, 160);
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(mini, -30, -30, W + 60, H + 60);
+            }
+            const veu = ctx.createLinearGradient(0, 0, 0, H);
+            veu.addColorStop(0, 'rgba(5,8,38,0.62)');
+            veu.addColorStop(0.45, 'rgba(43,6,80,0.48)');
+            veu.addColorStop(1, 'rgba(120,8,92,0.66)');
+            ctx.fillStyle = veu;
+            ctx.fillRect(0, 0, W, H);
+            const brilhoTopo = ctx.createRadialGradient(centro, 330, 40, centro, 330, 720);
+            brilhoTopo.addColorStop(0, 'rgba(255,0,170,0.34)');
+            brilhoTopo.addColorStop(1, 'rgba(255,0,170,0)');
+            ctx.fillStyle = brilhoTopo;
+            ctx.fillRect(0, 0, W, H);
+
+            // Skyline de Itatiba na base, com janelinhas acesas.
+            ctx.fillStyle = 'rgba(3,5,26,0.58)';
+            let bx = -20, bi = 0;
+            while (bx < W + 20) {
+                const bw = 70 + ((bi * 53) % 90);
+                const bh = 150 + ((bi * 97) % 230);
+                ctx.fillRect(bx, H - bh, bw, bh);
+                ctx.fillStyle = 'rgba(255,209,102,0.75)';
+                for (let wy = H - bh + 26; wy < H - 30; wy += 42) {
+                    for (let wx = bx + 14; wx < bx + bw - 14; wx += 30) {
+                        if (((wx * 7 + wy * 13 + bi * 31) % 5) < 2) ctx.fillRect(wx, wy, 9, 13);
+                    }
+                }
+                ctx.fillStyle = 'rgba(3,5,26,0.58)';
+                bx += bw + 8; bi++;
+            }
+
+            // Pílula AO VIVO + horário e temperatura de Itatiba.
+            const horaFloat = (typeof horaItatiba === 'function') ? horaItatiba() : (new Date().getHours() + new Date().getMinutes() / 60);
+            const hh = String(Math.floor(horaFloat) % 24).padStart(2, '0');
+            const mm = String(Math.floor((horaFloat % 1) * 60)).padStart(2, '0');
+            const temp = (typeof cidadeClima !== 'undefined' && typeof cidadeClima.temp === 'number') ? Math.round(cidadeClima.temp) + '°C' : '';
+            const condicao = (typeof cidadeClima !== 'undefined' && cidadeClima.condicao) ? cidadeClima.condicao : '';
+            const pilulaBase = 'AO VIVO • 91.5 FM • ' + hh + ':' + mm + (temp ? ' • ' + temp + ' em Itatiba' : ' • Itatiba');
+            let textoPilula = condicao ? pilulaBase + ' • ' + condicao : pilulaBase;
+            let fontePilula = 35;
+            ctx.font = '800 ' + fontePilula + 'px Arial, sans-serif';
+            if (ctx.measureText(textoPilula).width > 848) textoPilula = pilulaBase; // condição longa sai pra não estourar
+            while (ctx.measureText(textoPilula).width > 848 && fontePilula > 26) {
+                fontePilula -= 2;
+                ctx.font = '800 ' + fontePilula + 'px Arial, sans-serif';
+            }
+            const pilulaW = Math.min(940, ctx.measureText(textoPilula).width + 92);
+            storyRoundRect(ctx, centro - pilulaW / 2, 78, pilulaW, 72, 36);
+            ctx.fillStyle = 'rgba(5,8,30,0.72)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,77,184,0.85)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(centro - pilulaW / 2 + 42, 114, 13, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff2d55';
+            ctx.shadowColor = '#ff2d55'; ctx.shadowBlur = 22;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(textoPilula, centro + 22, 127);
+
+            // Chamada.
+            ctx.shadowColor = 'rgba(0,0,0,0.55)';
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = '#ffd166';
+            ctx.font = '800 41px Arial, sans-serif';
+            try { ctx.letterSpacing = '7px'; } catch (e) {}
+            ctx.fillText('ESTOU OUVINDO NA', centro, 232);
+            try { ctx.letterSpacing = '0px'; } catch (e) {}
+            const gradTitulo = ctx.createLinearGradient(140, 0, 940, 0);
+            gradTitulo.addColorStop(0, '#ffffff');
+            gradTitulo.addColorStop(0.55, '#ffe9f6');
+            gradTitulo.addColorStop(1, '#ff8fd2');
+            ctx.fillStyle = gradTitulo;
+            ctx.font = '900 118px "Arial Black", Arial, sans-serif';
+            ctx.shadowColor = 'rgba(255,0,170,0.65)';
+            ctx.shadowBlur = 34;
+            ctx.fillText('RÁDIO TOP', centro, 348);
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = '#ffd166';
+            ctx.font = '900 57px "Arial Black", Arial, sans-serif';
+            ctx.fillText('ITATIBA • 91.5 FM', centro, 418);
             ctx.shadowBlur = 0;
 
-            ctx.fillStyle = "white";
-            ctx.font = "bold 40px Arial";
-            ctx.textAlign = "center";
-            ctx.fillText("ESTOU OUVINDO NA RÁDIO TOP ITATIBA", 1080/2, y - 50);
+            // Capa grande com moldura neon, sombra e brilho diagonal.
+            const capaSize = 760, capaX = centro - capaSize / 2, capaY = 462;
+            ctx.save();
+            ctx.shadowColor = 'rgba(255,0,170,0.75)';
+            ctx.shadowBlur = 72;
+            storyRoundRect(ctx, capaX, capaY, capaSize, capaSize, 52);
+            ctx.fillStyle = '#0a0e27';
+            ctx.fill();
+            ctx.restore();
+            ctx.save();
+            storyRoundRect(ctx, capaX, capaY, capaSize, capaSize, 52);
+            ctx.clip();
+            if (imgCapa) storyDesenharCover(ctx, imgCapa, capaX, capaY, capaSize, capaSize);
+            const gloss = ctx.createLinearGradient(capaX, capaY, capaX + capaSize, capaY + capaSize);
+            gloss.addColorStop(0, 'rgba(255,255,255,0.20)');
+            gloss.addColorStop(0.32, 'rgba(255,255,255,0.03)');
+            gloss.addColorStop(0.55, 'rgba(255,255,255,0)');
+            ctx.fillStyle = gloss;
+            ctx.fillRect(capaX, capaY, capaSize, capaSize);
+            ctx.restore();
+            const gradMoldura = ctx.createLinearGradient(capaX, capaY, capaX + capaSize, capaY + capaSize);
+            gradMoldura.addColorStop(0, '#ffd166');
+            gradMoldura.addColorStop(0.45, '#ff2fb3');
+            gradMoldura.addColorStop(1, '#8b5cf6');
+            storyRoundRect(ctx, capaX, capaY, capaSize, capaSize, 52);
+            ctx.strokeStyle = gradMoldura;
+            ctx.lineWidth = 11;
+            ctx.stroke();
+            storyRoundRect(ctx, capaX + 16, capaY + 16, capaSize - 32, capaSize - 32, 40);
+            ctx.strokeStyle = 'rgba(255,255,255,0.38)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
 
-            ctx.font = "bold 50px Arial";
-            ctx.fillStyle = "#f3b644"; 
-            
-            let palavras = nomeMusica.split(' ');
-            let linha = '';
-            let posY = y + size + 80;
-            for(let n = 0; n < palavras.length; n++) {
-                let testeLinha = linha + palavras[n] + ' ';
-                let metrics = ctx.measureText(testeLinha);
-                if (metrics.width > 900 && n > 0) {
-                    ctx.fillText(linha, 1080/2, posY);
-                    linha = palavras[n] + ' ';
-                    posY += 60;
-                } else {
-                    linha = testeLinha;
-                }
+            // Botão play sobre a capa.
+            const playX = capaX + capaSize - 62, playY = capaY + capaSize - 62;
+            const gradPlay = ctx.createLinearGradient(playX - 58, playY - 58, playX + 58, playY + 58);
+            gradPlay.addColorStop(0, '#ff4db8');
+            gradPlay.addColorStop(1, '#8b2be2');
+            ctx.save();
+            ctx.shadowColor = 'rgba(255,0,170,0.8)';
+            ctx.shadowBlur = 36;
+            ctx.beginPath();
+            ctx.arc(playX, playY, 58, 0, Math.PI * 2);
+            ctx.fillStyle = gradPlay;
+            ctx.fill();
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(playX, playY, 58, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(playX - 17, playY - 27);
+            ctx.lineTo(playX - 17, playY + 27);
+            ctx.lineTo(playX + 30, playY);
+            ctx.closePath();
+            ctx.fill();
+
+            // Artista e música em destaque.
+            const nomeLimpo = (nomeMusica || '').replace(/\s+/g, ' ').trim() || 'Rádio Top Itatiba — Ao vivo';
+            const partes = nomeLimpo.split(/\s+[-–—]\s+/);
+            const artista = partes.length > 1 ? partes[0].trim() : '';
+            const titulo = partes.length > 1 ? partes.slice(1).join(' - ').trim() : nomeLimpo;
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 14;
+            let tituloY = 1336;
+            if (artista) {
+                const art = storyTextoAjustado(ctx, artista.toUpperCase(), 920, 1, 50, 34, '800');
+                ctx.fillStyle = '#ffd166';
+                ctx.fillText(art.linhas[0], centro, 1318);
+                tituloY = 1406;
             }
-            ctx.fillText(linha, 1080/2, posY);
+            const tit = storyTextoAjustado(ctx, titulo, 940, 2, 76, 46, '900');
+            ctx.fillStyle = '#ffffff';
+            tit.linhas.forEach((linha, i) => ctx.fillText(linha, centro, tituloY + i * (tit.tamanho + 10)));
+            ctx.shadowBlur = 0;
 
-            ctx.drawImage(imgLogo, (1080-150)/2, 1620, 150, 150);
-            
-            const dataUrl = canvas.toDataURL("image/png");
+            // Equalizador desenhado.
+            const barras = 31, barraW = 18, barraGap = 12;
+            const eqW = barras * barraW + (barras - 1) * barraGap;
+            const eqBase = 1592;
+            for (let i = 0; i < barras; i++) {
+                const onda = Math.abs(Math.sin(i * 0.72)) * 0.62 + Math.abs(Math.sin(i * 1.9 + 1.2)) * 0.38;
+                const bh = 26 + onda * 82;
+                const bxEq = centro - eqW / 2 + i * (barraW + barraGap);
+                const gradBarra = ctx.createLinearGradient(0, eqBase - bh, 0, eqBase);
+                gradBarra.addColorStop(0, '#ffd166');
+                gradBarra.addColorStop(0.55, '#ff2fb3');
+                gradBarra.addColorStop(1, '#8b5cf6');
+                ctx.fillStyle = gradBarra;
+                storyRoundRect(ctx, bxEq, eqBase - bh, barraW, bh, 9);
+                ctx.fill();
+            }
+
+            // Rodapé vidro neon: logo grande + @ e site.
+            const rodY = 1642, rodH = 196;
+            storyRoundRect(ctx, 72, rodY, W - 144, rodH, 42);
+            ctx.fillStyle = 'rgba(5,8,30,0.78)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,77,184,0.75)';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            if (imgLogo) {
+                ctx.save();
+                storyRoundRect(ctx, 104, rodY + 24, 148, 148, 30);
+                ctx.clip();
+                storyDesenharCover(ctx, imgLogo, 104, rodY + 24, 148, 148);
+                ctx.restore();
+                storyRoundRect(ctx, 104, rodY + 24, 148, 148, 30);
+                ctx.strokeStyle = 'rgba(255,209,102,0.9)';
+                ctx.lineWidth = 3.5;
+                ctx.stroke();
+            }
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 54px "Arial Black", Arial, sans-serif';
+            ctx.fillText('@radiotopitatiba', 288, rodY + 82);
+            ctx.fillStyle = '#ffd166';
+            ctx.font = '800 41px Arial, sans-serif';
+            ctx.fillText('radiotopitatiba.com.br', 290, rodY + 136);
+            ctx.fillStyle = 'rgba(255,255,255,0.82)';
+            ctx.font = '700 29px Arial, sans-serif';
+            ctx.fillText('OUÇA AO VIVO • PEÇA SUA MÚSICA', 290, rodY + 176);
+            ctx.textAlign = 'center';
+
+            let dataUrl;
+            try {
+                dataUrl = canvas.toDataURL("image/png");
+            } catch (e) {
+                modalTitle.innerText = "NÃO DEU PRA GERAR 😕";
+                modalBody.innerHTML = '<p style="color:white; text-align:center;">Tenta de novo daqui a pouco.</p>';
+                return;
+            }
             modalTitle.innerText = "SEU STORY ESTÁ PRONTO!";
-            modalBody.innerHTML = `<img src="${dataUrl}" style="width:100%; max-width:300px; border-radius:10px; border:2px solid white;"><br><a href="${dataUrl}" download="story-radiotop.png" class="btn-neon" style="margin-top:15px;">BAIXAR IMAGEM</a>`;
+            modalBody.innerHTML = `<img src="${dataUrl}" alt="Story da Rádio Top Itatiba" style="width:100%; max-width:300px; border-radius:18px; border:2px solid rgba(255,255,255,.85); box-shadow:0 14px 40px rgba(255,0,170,.45);"><br><a href="${dataUrl}" download="story-radio-top-itatiba.png" class="btn-neon" style="margin-top:15px;">BAIXAR IMAGEM</a>`;
         }
 
         let cliquesSegredo = 0;
