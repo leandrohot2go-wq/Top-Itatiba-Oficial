@@ -119,6 +119,18 @@
         .btn-share-zap:hover { transform: scale(1.05); box-shadow: 0 0 20px var(--verde-whatsapp); }
         .btn-story { background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); color: white; border: none; padding: 10px 20px; border-radius: 50px; font-weight: bold; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; margin-top: 10px; box-shadow: 0 4px 10px rgba(220, 39, 67, 0.3); transition: 0.3s; cursor: pointer; z-index: 2; }
         .btn-story:hover { transform: scale(1.05); box-shadow: 0 0 25px #bc1888; }
+        .icone-svg { width: 18px; height: 18px; flex: 0 0 auto; display: block; }
+        .btn-story .icone-story { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.22); box-shadow: inset 0 0 0 1px rgba(255,255,255,.45); }
+        .btn-story .icone-story svg { width: 15px; height: 15px; }
+        .ouvintes-count { display: inline-flex; align-items: center; gap: 5px; }
+        .ouvintes-count .icone-svg { width: 16px; height: 16px; }
+        .tempo-label { display: flex; align-items: center; justify-content: center; gap: 5px; }
+        .tempo-label .icone-svg { width: 12px; height: 12px; }
+        .tempo-valor { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+        .tempo-valor .icone-svg { width: 17px; height: 17px; }
+        .splash-info .tempo-valor .icone-svg { width: 24px; height: 24px; }
+        .r-btn .icone-svg { width: 26px; height: 26px; }
+        .nav-btn .icone-svg { width: 20px; height: 20px; }
         .dot { height: 10px; width: 10px; background-color: var(--vermelho-no-ar); border-radius: 50%; display: inline-block; animation: blink-fast 1s infinite; }
 
         /* HISTÓRICO DE MÚSICAS TOCADAS */
@@ -311,9 +323,9 @@
             <div class="modal-body" id="modal-body"></div>
 
             <div class="carousel-nav" id="carousel-controls" style="display:none;">
-                <button class="nav-btn" onclick="prevSlide()">❮</button>
+                <button class="nav-btn" onclick="prevSlide()" aria-label="Anterior"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
                 <span class="nav-counter" id="slide-counter">1 / 10</span>
-                <button class="nav-btn" onclick="nextSlide()">❯</button>
+                <button class="nav-btn" onclick="nextSlide()" aria-label="Próximo"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
             </div>
         </div>
     </div>
@@ -336,13 +348,13 @@
             <p class="splash-slogan">A Conexão que te Move!</p>
             <div class="splash-info">
                 <div class="tempo-item">
-                    <span class="tempo-label">🕐 Itatiba Agora</span>
+                    <span class="tempo-label"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg>Itatiba Agora</span>
                     <span class="tempo-valor" id="splash-clock">--:--:--</span>
                     <span class="splash-data" id="splash-data"></span>
                 </div>
                 <div class="splash-divisor"></div>
                 <div class="tempo-item">
-                    <span class="tempo-label" id="splash-temp-label">🌡️ Itatiba</span>
+                    <span class="tempo-label"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4a2 2 0 1 0-4 0v9.3a4.5 4.5 0 1 0 4 0z"/><circle cx="12" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg><span id="splash-temp-label">Itatiba</span></span>
                     <span class="tempo-valor" id="splash-temp">--°C</span>
                     <span class="splash-data" id="splash-temp-cond">buscando o clima…</span>
                 </div>
@@ -371,10 +383,10 @@
     </a>
     
     <div class="reaction-wrapper" id="reactionMenu" style="z-index: 60000; display: none;">
-        <button class="r-btn option" onclick="selectReaction('🚀')">🚀</button>
-        <button class="r-btn option" onclick="selectReaction('🎵')">🎵</button>
-        <button class="r-btn option" onclick="selectReaction('🔥')">🔥</button>
-        <button class="r-btn main" onclick="toggleReactions()">❤️</button>
+        <button class="r-btn option" onclick="selectReaction('🚀')" aria-label="Reagir com foguete"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 16.5c-1.5 1.3-2 5-2 5s3.7-.5 5-2c.7-.8.7-2.1-.1-2.9a2.18 2.18 0 0 0-2.9-.1z"/><path d="m12 15-3-3a22 22 0 0 1 2-4A12.9 12.9 0 0 1 22 2c0 2.7-.9 7.5-6 11a22.4 22.4 0 0 1-4 2z"/><path d="M9 12H4s.6-3 2-4c1.6-1.1 5 0 5 0M12 15v5s3-.6 4-2c1.1-1.6 0-5 0-5"/></svg></button>
+        <button class="r-btn option" onclick="selectReaction('🎵')" aria-label="Reagir com música"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button>
+        <button class="r-btn option" onclick="selectReaction('🔥')" aria-label="Reagir com fogo"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#fb923c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.4-.5-2-1-3-1.1-2.1-.2-4.2 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.2.4-2.4 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></button>
+        <button class="r-btn main" onclick="toggleReactions()" aria-label="Reações"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="#ff4d6d" stroke="#ff4d6d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3.4 1-4.5 2.5C10.9 4 9.3 3 7.5 3A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></svg></button>
     </div>
 
     <div class="banner-container"><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
@@ -418,7 +430,7 @@
             <div style="text-align: left; flex: 1;">
                 <span class="status-text">NO AR AGORA:</span>
                 <span id="nome-musica" style="font-size: 18px; font-weight: bold; display: block; color:white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px;">Rádio Top Itatiba — Ao vivo</span>
-                <span class="ouvintes-count">🎧 <span id="qtd-ouvintes">120</span><span id="ouvintes-sufixo"> OUVINTES</span></span>
+                <span class="ouvintes-count"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg><span id="qtd-ouvintes">120</span><span id="ouvintes-sufixo"> OUVINTES</span></span>
             </div>
         </div>
 
@@ -437,19 +449,19 @@
 
         <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; width: 100%;">
             <a href="https://www.youtube.com/watch?v=HoP0JQ9MV6g" target="_blank" id="link-studio" class="btn-studio"><span class="dot"></span> STUDIO AO VIVO</a>
-            <a href="#" id="share-whatsapp" class="btn-share-zap">COMPARTILHAR RÁDIO</a>
-            <button onclick="gerarStory()" class="btn-story">📸 CRIAR STORY</button>
+            <a href="#" id="share-whatsapp" class="btn-share-zap"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>COMPARTILHAR RÁDIO</a>
+            <button onclick="gerarStory()" class="btn-story"><span class="icone-story" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>CRIAR STORY</button>
         </div>
     </div>
 
     <div class="painel-tempo-real">
         <div class="tempo-item" onclick="abrirModalRelogio()" title="Configurar Alarme/Soneca">
             <span class="tempo-label">Itatiba Agora</span>
-            <span class="tempo-valor" id="clock">00:00:00 ⏰</span>
+            <span class="tempo-valor"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M5 3 2 6M19 3l3 3"/></svg><span id="clock">00:00:00</span></span>
         </div>
         <div class="tempo-item">
             <span class="tempo-label" id="label-clima">RÁDIO TOP ITATIBA</span>
-            <span class="tempo-valor" id="temp-itatiba">🌡️ ...</span>
+            <span class="tempo-valor" id="temp-itatiba"><svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4a2 2 0 1 0-4 0v9.3a4.5 4.5 0 1 0 4 0z"/><circle cx="12" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg>...</span>
         </div>
     </div>
 
@@ -1401,7 +1413,7 @@
 
         function updateClock() {
             const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-BR') + ' ⏰';
+            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-BR');
             // Relógio da tela de boas-vindas: hora de Itatiba ao vivo.
             const splashClock = document.getElementById('splash-clock');
             if (splashClock) {
@@ -1417,15 +1429,27 @@
         // temperatura do local dele. Negou/falhou = fica Itatiba, sem travar.
         let splashTempLocal = false; // true quando já é a do visitante
         function iconeClima(codigo, dia) {
-            if (codigo === 0) return dia ? ['☀️', 'céu limpo'] : ['🌙', 'noite limpa'];
-            if (codigo === 1 || codigo === 2) return ['⛅', 'parcialmente nublado'];
-            if (codigo === 3) return ['☁️', 'nublado'];
-            if (codigo === 45 || codigo === 48) return ['🌫️', 'neblina'];
-            if (codigo >= 51 && codigo <= 57) return ['🌦️', 'garoa'];
-            if ((codigo >= 61 && codigo <= 67) || (codigo >= 80 && codigo <= 82)) return ['🌧️', 'chuva'];
-            if (codigo >= 71 && codigo <= 77) return ['❄️', 'neve'];
-            if (codigo >= 95) return ['⛈️', 'tempestade'];
-            return ['🌡️', ''];
+            // SVG inline: emoji de clima vira quadradinho em PC sem fonte de emoji.
+            const svg = corpo => `<svg class="icone-svg" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${corpo}</svg>`;
+            const sol = svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>');
+            const lua = svg('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>');
+            const nuvem = svg('<path d="M17.5 19a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 12 3.5 3.5 0 0 0 6 19z"/>');
+            const solNuvem = svg('<circle cx="7" cy="7" r="3"/><path d="M7 1v1.5M1 7h1.5M2.8 2.8l1 1M11.2 2.8l-1 1"/><path d="M17.5 20a4 4 0 0 0 .3-8A6.5 6.5 0 0 0 5.4 13 3.2 3.2 0 0 0 7 20z"/>');
+            const chuva = svg('<path d="M17.5 15a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 8 3.5 3.5 0 0 0 6 15z"/><path d="m8 18-1 3M12.5 18l-1 3M17 18l-1 3"/>');
+            const garoa = svg('<path d="M17.5 15a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 8 3.5 3.5 0 0 0 6 15z"/><path d="M8 18.5h.01M12.5 18.5h.01M17 18.5h.01M10 21.5h.01M15 21.5h.01"/>');
+            const neblina = svg('<path d="M17.5 14a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 7 3.5 3.5 0 0 0 6 14z"/><path d="M5 18h14M7 21h10"/>');
+            const neve = svg('<path d="M12 2v20M4 6l16 12M20 6L4 18M12 2l-2 2M12 2l2 2M12 22l-2-2M12 22l2-2"/>');
+            const raio = svg('<path d="M17.5 14a4.5 4.5 0 0 0 .4-9A7 7 0 0 0 4.3 7 3.5 3.5 0 0 0 6 14z"/><path d="M13 14l-3 5h4l-2 4"/>');
+            const termo = svg('<path d="M14 4a2 2 0 1 0-4 0v9.3a4.5 4.5 0 1 0 4 0z"/><circle cx="12" cy="18" r="1.6" fill="currentColor" stroke="none"/>');
+            if (codigo === 0) return dia ? [sol, 'céu limpo'] : [lua, 'noite limpa'];
+            if (codigo === 1 || codigo === 2) return [solNuvem, 'parcialmente nublado'];
+            if (codigo === 3) return [nuvem, 'nublado'];
+            if (codigo === 45 || codigo === 48) return [neblina, 'neblina'];
+            if (codigo >= 51 && codigo <= 57) return [garoa, 'garoa'];
+            if ((codigo >= 61 && codigo <= 67) || (codigo >= 80 && codigo <= 82)) return [chuva, 'chuva'];
+            if (codigo >= 71 && codigo <= 77) return [neve, 'neve'];
+            if (codigo >= 95) return [raio, 'tempestade'];
+            return [termo, ''];
         }
         function buscarClima(lat, lon) {
             return fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`)
@@ -1440,14 +1464,14 @@
             const tempEl = document.getElementById('splash-temp');
             const labelEl = document.getElementById('splash-temp-label');
             const condEl = document.getElementById('splash-temp-cond');
-            if (tempEl) tempEl.innerText = `${clima.icone} ${clima.temp}°C`;
+            if (tempEl) tempEl.innerHTML = `${clima.icone}<span>${clima.temp}°C</span>`;
             if (labelEl && rotulo) labelEl.innerText = rotulo;
             if (condEl) condEl.innerText = clima.condicao || '';
         }
         function getClima() {
             buscarClima(-23.0019, -46.8406).then(clima => {
-                document.getElementById('temp-itatiba').innerHTML = `${clima.icone} ${clima.temp}°C`;
-                if (!splashTempLocal) mostrarTempSplash(clima, '🌡️ Itatiba');
+                document.getElementById('temp-itatiba').innerHTML = `${clima.icone}<span>${clima.temp}°C</span>`;
+                if (!splashTempLocal) mostrarTempSplash(clima, 'Itatiba');
             }).catch(() => {
                 const condEl = document.getElementById('splash-temp-cond');
                 if (condEl && !splashTempLocal) condEl.innerText = '';
@@ -1467,7 +1491,7 @@
                 if (!splash || splash.style.visibility === 'hidden' || dentroDoSite) return;
                 navigator.geolocation.getCurrentPosition(pos => {
                     buscarClima(pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3))
-                        .then(clima => { splashTempLocal = true; mostrarTempSplash(clima, '📍 No seu local'); })
+                        .then(clima => { splashTempLocal = true; mostrarTempSplash(clima, 'No seu local'); })
                         .catch(() => {});
                 }, () => {}, { timeout: 6000, maximumAge: 600000 });
             }, 2200);
