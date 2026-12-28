@@ -14,8 +14,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Admin Top">
-    <link rel="icon" href="logo.png">
-    <link rel="apple-touch-icon" href="logo.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-admin-192.png">
+    <link rel="apple-touch-icon" href="icon-admin-192.png">
     <script>
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.register('sw-admin.js', { scope: 'admin.html', updateViaCache: 'none' })
@@ -68,6 +68,11 @@
         .login-erro.visivel { display: block; }
         @media (max-width: 480px) { .login-box { padding: 28px 20px; border-radius: 16px; } }
         .hidden { display: none !important; }
+        .instrucoes-live { font-size: 13px; color: #ccc; line-height: 1.55; margin: 0 0 14px; padding-left: 20px; }
+        .instrucoes-live b { color: white; }
+        .tv-status { font-size: 13px; color: var(--verde); min-height: 18px; margin: 10px 0 0; }
+        .btn-instalar-admin { width: auto; padding: 10px 16px; background: linear-gradient(135deg, var(--magenta), var(--roxo)); color: white; margin-right: 10px; }
+        .header-acoes { display: flex; align-items: center; flex-shrink: 0; }
 
         /* ===== Celular/tablet estreito: menu vira barra no topo,
            conteúdo em largura total e cards empilhados. ===== */
@@ -106,6 +111,7 @@
                 overflow-wrap: break-word;
             }
             header button { flex-shrink: 0; }
+            .btn-instalar-admin { padding: 10px 10px; font-size: 12px; margin-right: 8px; }
             .grid-cards { grid-template-columns: 1fr; gap: 16px; }
             .card-admin { padding: 20px 16px; border-radius: 16px; min-width: 0; }
             .card-admin h3 { font-size: 16px; line-height: 1.3; overflow-wrap: break-word; }
@@ -146,8 +152,11 @@
 
     <main>
         <header>
-            <h1 id="secao-tv">PAINEL DE CONTROLE</h1>
-            <button style="width: auto; padding: 10px 20px; background: #333;" onclick="sair()">SAIR</button>
+            <h1>PAINEL DE CONTROLE</h1>
+            <div class="header-acoes">
+                <button id="btn-instalar-admin" class="btn-instalar-admin" onclick="instalarAppAdmin()">📲 INSTALAR APP</button>
+                <button style="width: auto; padding: 10px 20px; background: #333; color: white;" onclick="sair()">SAIR</button>
+            </div>
         </header>
 
         <div class="grid-cards">
@@ -175,13 +184,22 @@
                 <button class="btn-on" onclick="enviarPush()">DISPARAR AVISO AOS OUVINTES</button>
             </div>
 
-            <div class="card-admin card-tv">
-                <h3>TV Top Ao Vivo</h3>
+            <div id="secao-tv" class="card-admin card-tv">
+                <h3>🔴 TV Top Ao Vivo — câmera do celular</h3>
+                <ol class="instrucoes-live">
+                    <li>Abra o <b>app do YouTube</b> no celular, toque no <b>+</b> e em <b>Transmitir ao vivo</b>. Dê um título (ex.: <i>Estúdio Top ao vivo</i>) e toque em <b>Transmitir</b> — sua câmera já está no ar.</li>
+                    <li>Na live, toque em <b>Compartilhar → Copiar link</b>.</li>
+                    <li><b>Cole o link aqui embaixo</b> e toque em <b>COLOCAR NO SITE</b>. Em até 1 minuto a live aparece no site, na seção TV TOP AO VIVO.</li>
+                    <li>Pra encerrar: termine a live no YouTube e toque em <b>TIRAR DO AR</b> aqui.</li>
+                </ol>
+                <p class="instrucoes-live" style="padding-left:0;">Se o YouTube não liberar live pelo celular (ele pede 50 inscritos no canal), use o app gratuito <b>PRISM Live Studio</b>: conecte sua conta do YouTube nele, inicie a transmissão e copie o link da live do mesmo jeito.</p>
                 <div class="input-group">
-                    <label for="admin-tv">Link do YouTube (Embed)</label>
-                    <input type="text" id="admin-tv">
+                    <label for="admin-tv">Link da live do YouTube</label>
+                    <input type="url" id="admin-tv" inputmode="url" placeholder="Ex: https://youtube.com/live/xxxxxxxxxxx">
                 </div>
-                <button class="btn-tv" onclick="salvarTv()">ATUALIZAR TV</button>
+                <button class="btn-tv" onclick="salvarTv()">🔴 COLOCAR NO SITE</button>
+                <button class="btn-off" style="margin-top:10px;" onclick="limparTv()">TIRAR DO AR</button>
+                <p id="tv-status" class="tv-status" aria-live="polite"></p>
             </div>
 
             <div id="secao-clipes" class="card-admin card-clipes">
@@ -260,7 +278,10 @@
 
         function carregarDadosIniciais() {
             fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
-                document.getElementById('admin-tv').value = data.tv || "";
+                const linkLive = [data.live_link, data.tv_live, data.live, data.tv_link, data.tv]
+                    .find(v => v && extrairIdYoutubeAdmin(v));
+                document.getElementById('admin-tv').value = linkLive || "";
+                if (linkLive) document.getElementById('tv-status').textContent = "🔴 Live no ar no site agora.";
                 document.getElementById('admin-news').value = data.noticias || "";
                 document.getElementById('admin-clipes').value = data.clipes || ""; 
             });
@@ -370,7 +391,62 @@
             });
         }
 
-        function salvarTv() { enviarUpdate({ action: "update_admin", tv_link: document.getElementById('admin-tv').value }); }
+        function extrairIdYoutubeAdmin(url) {
+            if (!url) return "";
+            const m = String(url).trim().match(/(?:youtube\.com\/(?:live\/|watch\?[^#]*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+            return m ? m[1] : "";
+        }
+        function enviarLinkLive(link) {
+            // tv_link é a chave antiga; live_link/tv_live são as chaves
+            // próprias da live, separadas da capa da música (data.tv).
+            enviarUpdate({ action: "update_admin", tv_link: link, live_link: link, tv_live: link }, true);
+        }
+        function salvarTv() {
+            const link = document.getElementById('admin-tv').value.trim();
+            if (!link) return limparTv();
+            if (!extrairIdYoutubeAdmin(link)) {
+                alert("Esse link não parece ser de uma live/vídeo do YouTube.\n\nCopie o link em Compartilhar → Copiar link, dentro da live.");
+                return;
+            }
+            enviarLinkLive(link);
+            document.getElementById('tv-status').textContent = "🔴 Live enviada! Aparece no site em até 1 minuto.";
+            alert("🔴 Live colocada no site!\n\nEla aparece na seção TV TOP AO VIVO em até 1 minuto.");
+        }
+        function limparTv() {
+            document.getElementById('admin-tv').value = "";
+            enviarLinkLive("");
+            document.getElementById('tv-status').textContent = "Live tirada do ar do site.";
+        }
+
+        // ===== Instalar o painel como app (PWA) =====
+        let promptInstalarAdmin = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            promptInstalarAdmin = e;
+        });
+        window.addEventListener('appinstalled', () => {
+            promptInstalarAdmin = null;
+            const btn = document.getElementById('btn-instalar-admin');
+            if (btn) btn.style.display = 'none';
+        });
+        if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+            document.addEventListener('DOMContentLoaded', () => {
+                const btn = document.getElementById('btn-instalar-admin');
+                if (btn) btn.style.display = 'none';
+            });
+        }
+        async function instalarAppAdmin() {
+            if (promptInstalarAdmin) {
+                promptInstalarAdmin.prompt();
+                const escolha = await promptInstalarAdmin.userChoice.catch(() => null);
+                if (escolha && escolha.outcome === 'accepted') {
+                    document.getElementById('btn-instalar-admin').style.display = 'none';
+                }
+                promptInstalarAdmin = null;
+                return;
+            }
+            alert("Pra instalar o app do painel:\n\n1. Toque nos três pontinhos (⋮) do navegador\n2. Toque em \"Instalar aplicativo\" ou \"Adicionar à tela inicial\"\n3. Confirme em Instalar\n\nSe essa opção não aparecer, feche e abra esta página de novo e tente outra vez.");
+        }
         function enviarUpdate(dados, silencioso) { fetch(urlGoogle, { method: 'POST', mode: 'no-cors', body: JSON.stringify(dados) }).then(() => { if (!silencioso) alert("✅ Comando enviado com sucesso!"); }); }
         function scrollPara(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
     </script>

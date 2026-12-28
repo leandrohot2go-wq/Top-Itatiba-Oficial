@@ -2,11 +2,13 @@
 // Registrado com escopo só do admin.html, pra não brigar com o sw.js
 // do site/app do ouvinte. Cache próprio (prefixo top-admin-): na
 // ativação apaga só caches antigos do admin, nunca os do site.
-const cacheName = 'top-admin-v1';
+const cacheName = 'top-admin-v2';
 
 const staticAssets = [
   './admin.html',
   './manifest-admin.json',
+  './icon-admin-192.png',
+  './icon-admin-512.png',
   './logo.png'
 ];
 

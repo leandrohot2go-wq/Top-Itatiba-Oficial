@@ -437,6 +437,14 @@
             </form>
         </div>
         
+        <div id="secao-live" style="display:none;">
+            <h2 class="section-title">🔴 TV TOP AO VIVO</h2>
+            <div class="video-container" style="border:2px solid var(--vermelho-no-ar); box-shadow:0 0 20px rgba(255,0,0,0.45);">
+                <iframe id="iframe-live" title="TV Top ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+            </div>
+            <p style="text-align:center; font-size:13px; color:#bbb; margin:8px 0 0;">Estamos ao vivo do estúdio! Toque no play pra assistir. 🎥</p>
+        </div>
+
         <div id="video"></div>
         <h2 class="section-title" id="titulo-video-semana">📺 VÍDEO DA SEMANA</h2>
         <div class="video-container"><iframe id="iframe-video-semana" src="https://www.youtube.com/embed/aaLYhwadeE0" allowfullscreen></iframe></div>
@@ -1341,9 +1349,35 @@
             }
         }
 
+        function extrairIdYoutubeLive(url) {
+            if (!url) return "";
+            const m = String(url).trim().match(/(?:youtube\.com\/(?:live\/|watch\?[^#]*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+            return m ? m[1] : "";
+        }
+        let liveAtualId = "";
+        function atualizarLiveTop(data) {
+            const secao = document.getElementById('secao-live');
+            const iframe = document.getElementById('iframe-live');
+            if (!secao || !iframe) return;
+            const link = [data.live_link, data.tv_live, data.live, data.tv_link, data.tv]
+                .find(v => v && extrairIdYoutubeLive(v));
+            const id = link ? extrairIdYoutubeLive(link) : "";
+            if (!id) {
+                if (liveAtualId) { iframe.removeAttribute('src'); liveAtualId = ""; }
+                secao.style.display = 'none';
+                return;
+            }
+            if (id !== liveAtualId) {
+                liveAtualId = id;
+                iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&modestbranding=1&playsinline=1";
+            }
+            secao.style.display = 'block';
+        }
+
         function carregarConfig() {
             fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
-                if (data.tv) {
+                atualizarLiveTop(data);
+                if (data.tv && !extrairIdYoutubeLive(data.tv)) {
                     let capaImg = document.getElementById('capa-album-tv');
                     let bgBlur = document.getElementById('blur-bg');
                     if(capaImg.src !== data.tv) {
