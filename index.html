@@ -1495,9 +1495,10 @@
             periodo: 'noite', efeito: 'limpo',
             raf: 0, ultimoFrame: 0, visivel: true,
             // Dois palcos com a mesma cidade/clima: clipe e topo (banner).
+            // Sol/lua só no topo; o clipe mantém céu, estrelas, prédios e clima.
             palcos: [
-                { containerId: 'palco-clipe', canvasId: 'cidade-clima-canvas', somenteDesktop: false, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] },
-                { containerId: 'banner-topo', canvasId: 'banner-cidade-canvas', somenteDesktop: true, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] }
+                { containerId: 'palco-clipe', canvasId: 'cidade-clima-canvas', somenteDesktop: false, mostrarAstro: false, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] },
+                { containerId: 'banner-topo', canvasId: 'banner-cidade-canvas', somenteDesktop: true, mostrarAstro: true, naTela: true, pronto: false, largura: 0, altura: 0, dpr: 1, ceuCanvas: null, cidadeCanvas: null, estrelas: [], nuvens: [], gotas: [], antenas: [] }
             ],
             reduzMovimento: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         };
@@ -1556,7 +1557,7 @@
             else if (e === 'nublado' && p === 'dia') cores = ['#4a7fb5', '#74a3cc', '#a8c6e0', '#d5e6f2'];
             return cores;
         }
-        function desenharCeu(ctx, w, h) {
+        function desenharCeu(ctx, w, h, mostrarAstro) {
             const cores = coresDoCeu();
             const g = ctx.createLinearGradient(0, 0, 0, h);
             g.addColorStop(0, cores[0]); g.addColorStop(0.45, cores[1]);
@@ -1565,7 +1566,8 @@
             const hora = horaItatiba(), p = cidadeClima.periodo, e = cidadeClima.efeito;
             const nublado = (e === 'chuva' || e === 'neblina' || e === 'nublado');
             // Sol em arco pelo dia; lua à noite (escondidos atrás de nuvem pesada).
-            if (p !== 'noite') {
+            // Só no palco do topo, pra não repetir o astro na área do clipe.
+            if (mostrarAstro && p !== 'noite') {
                 const t = Math.min(1, Math.max(0, (hora - 5.5) / 13.5));
                 const sx = w * (0.12 + 0.76 * t), sy = h * (0.62 - 0.48 * Math.sin(Math.PI * t));
                 const raio = (e === 'calor' ? 34 : 26) * (w < 520 ? 0.75 : 1);
@@ -1575,7 +1577,7 @@
                 ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(sx, sy, raio * 4.2, 0, 7); ctx.fill();
                 ctx.fillStyle = nublado ? 'rgba(255,240,200,.55)' : '#ffe9a8';
                 ctx.beginPath(); ctx.arc(sx, sy, raio, 0, 7); ctx.fill();
-            } else if (!nublado || e === 'nublado') {
+            } else if (mostrarAstro && (!nublado || e === 'nublado')) {
                 const mx = w * 0.82, my = h * 0.18, mr = 20 * (w < 520 ? 0.8 : 1);
                 const brilho = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3.4);
                 brilho.addColorStop(0, 'rgba(210,225,255,.5)'); brilho.addColorStop(1, 'rgba(210,225,255,0)');
@@ -1648,7 +1650,7 @@
             palco.largura = w; palco.altura = h; palco.dpr = dpr;
             canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
             const mk = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
-            const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h); palco.ceuCanvas = ceuC;
+            const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h, palco.mostrarAstro); palco.ceuCanvas = ceuC;
             const [cidC, cidX] = mk(); desenharPredios(cidX, w, h, palco); palco.cidadeCanvas = cidC;
             const rng = rngCidade(4242);
             palco.estrelas = Array.from({ length: Math.min(110, Math.floor(w / 11)) }, () => ({ x: rng() * w, y: rng() * h * 0.55, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
