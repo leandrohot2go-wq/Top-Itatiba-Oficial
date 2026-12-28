@@ -884,6 +884,7 @@
                     scope: "firebase-cloud-messaging-push-scope",
                     updateViaCache: "none"
                 });
+                if (registro.update) registro.update().catch(() => {});
                 await aguardarServiceWorkerAtivo(registro);
                 const token = await messaging.getToken({ vapidKey: vapidKey, serviceWorkerRegistration: registro });
                 if (!token) throw new Error("O Firebase não devolveu token de push.");
@@ -897,10 +898,17 @@
 
                 if (!pushOnMessageRegistrado) {
                     pushOnMessageRegistrado = true;
-                    // Push com o app aberto/em segundo plano: mostra igual ao fechado.
+                    // Push com o app aberto: o SDK não exibe sozinho em
+                    // primeiro plano, então mostramos com as mesmas
+                    // opções de chamar atenção do app fechado — tag
+                    // única por aviso, vibração forte e fica na tela
+                    // até tocar (requireInteraction).
                     messaging.onMessage((payload) => {
+                        const d = (payload && payload.data) || {};
                         const n = (payload && (payload.notification || payload.data)) || {};
-                        mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", "top-aviso");
+                        const tag = d.tag || (d.aviso_id ? "top-aviso-" + d.aviso_id
+                            : "top-aviso-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
+                        mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", tag, true, d.url, d.sound);
                     });
                 }
                 pushRegistroConcluido = true;
@@ -913,23 +921,47 @@
             }
         }
 
-        function mostrarNotificacao(titulo, corpo, icone, tag) {
+        // urgente=true é o aviso do painel: vibração forte, fica na tela
+        // até tocar (requireInteraction) e tag única por aviso.
+        // urgente=false é a troca de música: vibração leve, some sozinha
+        // e a tag fixa faz uma substituir a outra.
+        function mostrarNotificacao(titulo, corpo, icone, tag, urgente, url, som) {
             if (!("Notification" in window) || Notification.permission !== "granted") return;
+            const vibrate = urgente ? [300, 120, 300, 120, 500] : [200, 100, 200];
             const opcoes = {
                 body: corpo,
                 icon: icone || "logo.png",
                 badge: "logo.png",
                 tag: tag || "top-aviso",
                 renotify: true,
-                vibrate: [200, 100, 200],
-                data: { url: "./index.html" }
+                requireInteraction: !!urgente,
+                // silent:false pede som/vibração ao sistema; "sound" só
+                // poucos navegadores respeitam (Chrome/Android usa o som
+                // do canal de notificação do aparelho) — reforço apenas.
+                silent: false,
+                sound: som || "default",
+                vibrate: vibrate,
+                timestamp: Date.now(),
+                data: { url: url || "./index.html" }
             };
+            if (urgente) opcoes.actions = [{ action: "abrir", title: "▶ Ouvir agora" }];
+            // Com a página visível, a vibração da notificação nem sempre
+            // dispara no Android; vibrar direto garante o aviso no bolso
+            // (a Vibration API só funciona com a página visível mesmo).
+            if (urgente && document.visibilityState === "visible" && navigator.vibrate) {
+                try { navigator.vibrate(vibrate); } catch (e) {}
+            }
+            // "actions" só vale via service worker; no construtor
+            // Notification ele lança erro no Chrome, então o reserva
+            // vai sem ações pra notificação não se perder.
+            const semAcoes = Object.assign({}, opcoes);
+            delete semAcoes.actions;
             if ("serviceWorker" in navigator) {
                 navigator.serviceWorker.ready
                     .then((reg) => reg.showNotification(titulo, opcoes))
-                    .catch(() => { try { new Notification(titulo, opcoes); } catch (e) {} });
+                    .catch(() => { try { new Notification(titulo, semAcoes); } catch (e) {} });
             } else {
-                try { new Notification(titulo, opcoes); } catch (e) {}
+                try { new Notification(titulo, semAcoes); } catch (e) {}
             }
         }
 

@@ -13,16 +13,48 @@ firebase.initializeApp({
 
 const messaging = firebase.messaging();
 
+// Padrão de vibração do aviso do painel: forte o bastante pra perceber
+// no bolso, sem virar sirene. O mesmo padrão vai no payload do servidor
+// (webpush.notification.vibrate) — ver especificação no relatório.
+const VIBRATE_AVISO = [300, 120, 300, 120, 500];
+
 messaging.onBackgroundMessage((payload) => {
-  const n = payload.notification || payload.data || {};
-  const notificationTitle = n.title || '📻 Rádio Top Itatiba';
+  // Com payload "notification" (o que o Push.gs envia hoje), quem exibe
+  // é o próprio SDK do Firebase, usando as opções de
+  // webpush.notification do servidor. Mostrar de novo aqui duplicaria o
+  // aviso — e era justamente a exibição automática, sem vibrate e sem
+  // silent:false no servidor, que chegava muda e sem vibrar.
+  if (payload && payload.notification) return;
+
+  // Mensagem só de dados (data-only): nada é exibido se não mostrarmos
+  // aqui, então mostramos com todas as opções de chamar atenção.
+  const d = (payload && payload.data) || {};
+  const notificationTitle = d.title || '📻 Rádio Top Itatiba';
+  // Tag única por aviso: cada aviso é uma notificação nova (vibra/toca
+  // de novo e não substitui o anterior em silêncio). Se o servidor
+  // mandar aviso_id/tag, usa ele — assim uma reentrega do mesmo aviso
+  // substitui em vez de duplicar, e o renotify faz alertar de novo.
+  const tag = d.tag || (d.aviso_id ? 'top-aviso-' + d.aviso_id
+    : 'top-aviso-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
   const notificationOptions = {
-    body: n.body || '',
-    icon: 'logo.png',
+    body: d.body || '',
+    icon: d.icon || 'logo.png',
     badge: 'logo.png',
-    tag: 'top-aviso',
+    tag: tag,
     renotify: true,
-    data: { url: (payload.data && payload.data.url) || './index.html' }
+    // Aviso do painel fica até a pessoa tocar/dispensar (onde o
+    // navegador respeita; no Android pode ser ignorado).
+    requireInteraction: true,
+    // silent:false é o que pede som/vibração ao sistema. O campo
+    // "sound" só é respeitado por poucos navegadores (Chrome/Android
+    // ignora e usa o som do canal de notificação do aparelho); vai
+    // como reforço, sem depender dele.
+    silent: false,
+    sound: d.sound || 'default',
+    vibrate: VIBRATE_AVISO,
+    timestamp: Date.now(),
+    actions: [{ action: 'abrir', title: '▶ Ouvir agora' }],
+    data: { url: d.url || './index.html', aviso_id: d.aviso_id || '' }
   };
   return self.registration.showNotification(notificationTitle, notificationOptions);
 });
@@ -32,7 +64,7 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
       for (const c of lista) {
-        if (new URL(c.url).origin === self.location.origin && !/admin\.html$/.test(new URL(c.url).pathname) && 'focus' in c) return c.focus();
+        if (new URL(c.url).origin === self.location.origin && !/\/admin(\.html|\/)/.test(new URL(c.url).pathname) && 'focus' in c) return c.focus();
       }
       return clients.openWindow(destino);
     })

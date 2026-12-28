@@ -1,4 +1,5 @@
-// Rádio Top Itatiba — Service Worker v7
+// Rádio Top Itatiba — Service Worker v8
+// v8: clique em notificação não foca a janela do admin (/admin/).
 // v7: volta o logo original (logo.png) como ícone do app.
 // v5: arquivos de push/manifesto
 // fora do cache, pra atualização chegar sem ficar presa em versão velha.
@@ -10,7 +11,7 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v7';
+const cacheName = 'top-itatiba-v8';
 
 const staticAssets = [
   './top1.jpg',
@@ -84,7 +85,7 @@ self.addEventListener('notificationclick', event => {
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then(lista => {
       for (const c of lista) {
-        if (new URL(c.url).origin === self.location.origin && !/admin\.html$/.test(new URL(c.url).pathname) && 'focus' in c) return c.focus();
+        if (new URL(c.url).origin === self.location.origin && !/\/admin(\.html|\/)/.test(new URL(c.url).pathname) && 'focus' in c) return c.focus();
       }
       return clients.openWindow(destino);
     })
