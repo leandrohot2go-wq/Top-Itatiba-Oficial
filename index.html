@@ -575,7 +575,9 @@
     </footer>
 
     <script>
-        const urlGoogle = "https://script.google.com/macros/s/AKfycbwL4xamgpPfy68s-Wh9BDlNrhFYoZ1L1wBesVNTx3YSW7keaAngxoERSe7mLIJm0IkZmQ/exec";
+        // Mesma implantação do painel admin (a que recebe as atualizações
+        // do servidor: push, live, letreiro). Não trocar por implantação antiga.
+        const urlGoogle = "https://script.google.com/macros/s/AKfycbyOwLP4Vvvx7TzGLoge80Dd5ZpzkJqXnYr64_PRkn6jUd9ksvyY-9Iu4Nrn_x5LrNq0qg/exec";
         
         let ultimaMusica = "";
         let audio = document.getElementById('radio-top');
@@ -1655,7 +1657,7 @@
         }
 
         function carregarConfig() {
-            fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
+            fetch(urlGoogle + "?action=getConfig&_=" + Date.now()).then(r => r.json()).then(data => {
                 atualizarLiveTop(data);
                 if (data.tv && !extrairIdYoutubeLive(data.tv) && !validarLinkTiktokLive(data.tv)) {
                     let capaImg = document.getElementById('capa-album-tv');
@@ -1675,16 +1677,26 @@
                 }
                 if (data.botao) document.getElementById('link-studio').href = data.botao;
                 const ticker = document.querySelector('.ticker-content');
-                let textoFinal = "";
+                const escapar = (t) => String(t).replace(/[&<>"']/g, c =>
+                    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+                const itens = [];
+                // Mensagem escrita no painel (célula própria, o robô não
+                // apaga) entra primeiro, inteira, sem quebrar nos pontos.
+                const msgPainel = (data.letreiro_admin || data.letreiro || data.mensagem_letreiro || "").trim();
+                if (msgPainel) itens.push(`<span class="noticia-item" style="color:white;"><span>📣</span> ${escapar(msgPainel)}</span>`);
                 if (data.texto && data.texto.length > 10) {
-                    textoFinal = `<span class="noticia-item" style="color:white;">${data.texto}</span>`;
+                    itens.push(`<span class="noticia-item" style="color:white;">${escapar(data.texto)}</span>`);
                 } else if (data.noticias) {
-                    const arrayNews = data.noticias.split('.');
-                    arrayNews.forEach(msg => {
-                        if(msg.trim() != "") textoFinal += `<span class="noticia-item"><span>✨ INFO:</span> ${msg.trim()}</span>`;
+                    // Texto automático do robô: temperatura + música atual.
+                    data.noticias.split('.').forEach(msg => {
+                        if (msg.trim() != "") itens.push(`<span class="noticia-item"><span>✨ INFO:</span> ${escapar(msg.trim())}</span>`);
                     });
                 }
-                if(textoFinal && ticker.innerHTML.length !== (textoFinal + textoFinal).length) {
+                const textoFinal = itens.join('');
+                // Comparar o conteúdo, não o tamanho: mensagem nova com o
+                // mesmo comprimento da anterior também precisa trocar.
+                if (textoFinal && ticker.dataset.textoFinal !== textoFinal) {
+                    ticker.dataset.textoFinal = textoFinal;
                     ticker.innerHTML = textoFinal + textoFinal;
                 }
             }).catch(e => console.log("Erro config"));

@@ -225,10 +225,12 @@
             <div id="secao-noticias" class="card-admin card-news">
                 <h3>Plantão Top</h3>
                 <div class="input-group">
-                    <label for="admin-news">Notícias Dinâmicas</label>
-                    <textarea id="admin-news" rows="3"></textarea>
+                    <label for="admin-news">Sua mensagem no letreiro</label>
+                    <textarea id="admin-news" rows="3" placeholder="Ex.: Boa noite, Itatiba! 🌙"></textarea>
                 </div>
+                <p class="instrucoes-live" style="padding-left:0;">Sua mensagem entra no letreiro do site junto com a temperatura e a música que está tocando — o robô não apaga. Pra tirar a mensagem, apague o texto e salve de novo.</p>
                 <button class="btn-news" onclick="salvarNoticias()">SALVAR NO LETREIRO</button>
+                <p id="news-status" class="tv-status" aria-live="polite"></p>
             </div>
 
             <div id="secao-prog" class="card-admin card-prog">
@@ -277,7 +279,9 @@
     </main>
 
     <script>
-        const urlGoogle = "https://script.google.com/macros/s/AKfycbxDl8bLK77gE83X-X6Va8GK6lVGsJBVCukxL6DsLUy6RRpO78iqM7Z5sdu_U9tbA6oLUg/exec";
+        // Mesma implantação do site (a que recebe as atualizações do
+        // servidor: push, live, letreiro). Não trocar por implantação antiga.
+        const urlGoogle = "https://script.google.com/macros/s/AKfycbyOwLP4Vvvx7TzGLoge80Dd5ZpzkJqXnYr64_PRkn6jUd9ksvyY-9Iu4Nrn_x5LrNq0qg/exec";
         let programacaoAtual = [];
 
         window.onload = function() {
@@ -319,7 +323,11 @@
                     .find(v => v && validarLinkLiveAdmin(v));
                 document.getElementById('admin-tv').value = linkLive || "";
                 if (linkLive) document.getElementById('tv-status').textContent = "🔴 Live no ar no site agora.";
-                document.getElementById('admin-news').value = data.noticias || "";
+                // Só a mensagem do painel (célula própria). data.noticias
+                // é o texto automático do robô (temperatura/música), que
+                // ele reescreve a cada minuto — não é editável aqui.
+                document.getElementById('admin-news').value =
+                    data.letreiro_admin || data.letreiro || data.mensagem_letreiro || "";
                 document.getElementById('admin-clipes').value = data.clipes || ""; 
             });
 
@@ -405,12 +413,40 @@
             // do Plantão Top, como já era.
             enviarUpdate({ action: "enviar_push", mensagem: msg }, true);
             document.getElementById('admin-news').value = msg;
-            enviarUpdate({ action: "update_admin", noticias: msg }, true);
+            enviarLetreiroAdmin(msg);
             document.getElementById('admin-push').value = "";
             alert("📣 Aviso enviado ao servidor.\n\nEle chega como notificação pra quem autorizou as notificações no app/site.");
         }
 
-        function salvarNoticias() { enviarUpdate({ action: "update_admin", noticias: document.getElementById('admin-news').value }); }
+        // Mensagem do letreiro vai em chave própria (letreiro_admin),
+        // gravada pelo servidor numa célula que o robô não sobrescreve.
+        // A chave antiga "noticias" é o texto automático do robô
+        // (temperatura/música, Config!C2, reescrito a cada minuto):
+        // salvar nela fazia a mensagem sumir em até 1 minuto.
+        function enviarLetreiroAdmin(msg) {
+            enviarUpdate({ action: "update_admin", letreiro_admin: msg, letreiro: msg, mensagem_letreiro: msg }, true);
+        }
+        function salvarNoticias() {
+            const msg = document.getElementById('admin-news').value.trim();
+            const status = document.getElementById('news-status');
+            enviarLetreiroAdmin(msg);
+            status.textContent = msg
+                ? "⏳ Mensagem enviada! Conferindo no servidor…"
+                : "⏳ Tirando a mensagem do letreiro…";
+            // Confirma de verdade: relê o getConfig e compara, em vez
+            // de só dizer "sucesso" (o POST é no-cors, sem resposta).
+            setTimeout(() => {
+                fetch(urlGoogle + "?action=getConfig&_=" + Date.now())
+                    .then(r => r.json())
+                    .then(data => {
+                        const gravada = (data.letreiro_admin || data.letreiro || data.mensagem_letreiro || "").trim();
+                        status.textContent = gravada === msg
+                            ? (msg ? "✅ No letreiro do site em até 1 minuto!" : "✅ Mensagem tirada do letreiro.")
+                            : "⚠️ O servidor ainda não confirmou a mensagem. Tente salvar de novo em alguns segundos.";
+                    })
+                    .catch(() => { status.textContent = "⚠️ Não consegui confirmar no servidor. Confira o letreiro do site em 1 minuto."; });
+            }, 4000);
+        }
         function salvarClipes() { enviarUpdate({ action: "update_admin", clipes: document.getElementById('admin-clipes').value }); }
         function salvarProgramacao() {
             let novaProg = programacaoAtual.map((p, i) => ({
