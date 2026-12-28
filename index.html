@@ -73,6 +73,13 @@
                 if (vIos <= 13) { pontos += 3; motivos.push('iOS ' + vIos); }
                 else if (vIos === 14) { pontos += 1; motivos.push('iOS 14'); }
             }
+            // Celular/tablet de toque: o completo pesa mais (clipe +
+            // cidade + visualizador + blur), então a régua é mais sensível.
+            try {
+                var toque = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+                var telaPequena = Math.min(screen.width || 9999, screen.height || 9999) <= 820;
+                if (toque && telaPequena) { pontos += 1; motivos.push('celular'); }
+            } catch (e) {}
             if (pontos >= 3) aparelhoFraco = true;
             // Rede: economia de dados e conexão lenta (clipe pesa muito).
             var rede = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
@@ -498,6 +505,22 @@
         html.modo-leve .bar:nth-child(3) { height: 17px; } html.modo-leve .bar:nth-child(4) { height: 25px; }
         html.modo-leve .carousel-container { overflow-x: auto; }
         html.modo-leve .ticker-content { will-change: auto; }
+
+        /* CELULAR (mesmo no modo completo): blur atrás de elemento fixo e
+           animação de box-shadow/background-position repintam a tela sem
+           parar e travam a rolagem no Android. No celular ficam parados;
+           o visual continua neon, só sem o custo. PC não muda. */
+        @media (max-width: 820px) {
+            nav, .cidade-clima-card, .glass-controls, .splash-info, .aviso-ios, .modal-overlay {
+                backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+            nav { animation: none; }
+            .noticias-ticker { animation: none; }
+            .video-embed, .painel-tempo-real, .no-ar-indicator { animation: none; }
+            .glass-controls::before { filter: none; animation: none; }
+            .bg-blur-layer { filter: brightness(0.55); }
+            .splash-logo { animation: none; }
+            #splash-screen { animation: none; }
+        }
     </style>
 </head>
 <body>
@@ -912,7 +935,9 @@
             }).catch(() => {});
         })();
         // Vigia de engasgo: mede os frames em janelas curtas. Se o aparelho
-        // não sustenta nem ~24fps em duas janelas seguidas, cai pro leve.
+        // não sustenta ~38fps (ou muitos frames longos) em duas janelas
+        // seguidas, cai pro leve. Antes era 24fps e o celular travava
+        // a ~30fps sem o vigia perceber.
         (function vigiarEngasgo() {
             if (modoLeve) return;
             let ultimo = 0, inicioJanela = 0, frames = 0, longos = 0, janelasRuins = 0, medindo = false;
@@ -925,10 +950,10 @@
                     frames++;
                     if (delta > 50) longos++;
                 }
-                if (agora - inicioJanela >= 4000) {
+                if (agora - inicioJanela >= 3000) {
                     const segundos = (agora - inicioJanela) / 1000;
                     const fps = frames / segundos;
-                    const ruim = frames > 30 && (fps < 24 || (longos / frames) > 0.4);
+                    const ruim = frames > 30 && (fps < 38 || (longos / frames) > 0.25);
                     janelasRuins = ruim ? janelasRuins + 1 : 0;
                     inicioJanela = 0; frames = 0; longos = 0;
                     if (janelasRuins >= 2) {
@@ -938,7 +963,7 @@
                         return;
                     }
                     medindo = false;
-                    setTimeout(comecar, 20000); // confere de novo daqui a pouco
+                    setTimeout(comecar, janelasRuins ? 1500 : 15000); // janela ruim: confirma já; boa: confere depois
                     return;
                 }
                 requestAnimationFrame(medir);
@@ -949,7 +974,7 @@
                 requestAnimationFrame(medir);
             }
             // Espera a página assentar (carga inicial sempre dá umas travadas).
-            setTimeout(comecar, 6000);
+            setTimeout(comecar, 4000);
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && !modoLeve) setTimeout(comecar, 3000);
             });
@@ -1993,7 +2018,7 @@
                 if (splashData) splashData.innerText = now.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: 'numeric', month: 'long' });
             }
         }
-        updateClock(); setInterval(() => { if (!pularNoLeve('relogio', 15)) updateClock(); }, 1000);
+        updateClock(); setInterval(() => { if (!document.hidden && !pularNoLeve('relogio', 15)) updateClock(); }, 1000);
 
         // ===== CLIMA (Open-Meteo): Itatiba é o padrão; na tela de
         // boas-vindas, se o visitante autorizar a localização, mostra a
@@ -2186,7 +2211,7 @@
             if (!container || !canvas) { palco.pronto = false; return false; }
             const w = container.clientWidth, h = container.clientHeight;
             if (!w || !h) { palco.pronto = false; return false; }
-            const dpr = modoLeve ? 1 : Math.min(window.devicePixelRatio || 1, w < 640 ? 1.25 : 1.5);
+            const dpr = (modoLeve || w < 820) ? 1 : Math.min(window.devicePixelRatio || 1, 1.5); // celular: DPR 1, canvas menor = desenho barato
             palco.largura = w; palco.altura = h; palco.dpr = dpr;
             canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
             const mk = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
@@ -2296,7 +2321,8 @@
             cidadeClima.raf = 0;
             if (modoLeve) return; // cidade parada no leve
             if (!cidadeClima.visivel || !cidadeClima.palcos.some(p => p.pronto && p.naTela)) return;
-            if (agora - cidadeClima.ultimoFrame >= 50) { // ~20fps: suave e leve
+            const intervaloCidade = window.innerWidth < 820 ? 83 : 50; // celular ~12fps, PC ~20fps
+            if (agora - cidadeClima.ultimoFrame >= intervaloCidade) {
                 cidadeClima.ultimoFrame = agora;
                 desenharCidade(agora);
             }
@@ -2419,7 +2445,15 @@
                     : 'Dica de treino ao ar livre';
             }
             renderizarLetreiro();
-            if (prepararCidade()) { desenharCidade(performance.now()); ligarCidade(); }
+            const palcoEl = document.getElementById('palco-unico');
+            const chaveCidade = [cidadeClima.periodo, cidadeClima.efeito,
+                Math.floor(horaItatiba() * 2), // sol/lua andam a cada 30 min
+                palcoEl ? palcoEl.clientWidth : 0, palcoEl ? palcoEl.clientHeight : 0,
+                modoLeve ? 'leve' : 'completo'].join('|');
+            if (chaveCidade !== cidadeClima.chavePreparada || !cidadeClima.palcos[0].pronto) {
+                if (prepararCidade()) cidadeClima.chavePreparada = chaveCidade;
+            }
+            desenharCidade(performance.now()); ligarCidade();
         }
         (function iniciarCidadeClima() {
             if (!document.getElementById('palco-unico')) return;
@@ -2452,7 +2486,10 @@
                 const palcoUnico = document.getElementById('palco-unico');
                 new ResizeObserver(() => {
                     const palco = cidadeClima.palcos[0];
-                    if (palcoUnico && (Math.abs(palcoUnico.clientWidth - palco.largura) > 2 || Math.abs(palcoUnico.clientHeight - palco.altura) > 2)) reagendarCidade();
+                    // Barra de endereço do celular muda só a altura ao rolar:
+                // ignorar mudança pequena de altura pra não redesenhar a
+                // cidade no meio da rolagem (era uma das travadas).
+                if (palcoUnico && (Math.abs(palcoUnico.clientWidth - palco.largura) > 2 || Math.abs(palcoUnico.clientHeight - palco.altura) > 140)) reagendarCidade();
                 }).observe(palcoUnico);
             }
             setInterval(() => { if (!pularNoLeve('cidade', 5)) atualizarCidadeClima(); }, 60000); // vira o período na hora certa (no leve, a cada 5 min)
@@ -2834,7 +2871,7 @@
             chatBox.appendChild(div);
             chatBox.scrollTop = chatBox.scrollHeight;
         }
-        setInterval(() => { if (!pularNoLeve('mural', 4)) adicionarMensagemFake(); }, 12000); // no leve, a cada ~48s
+        setInterval(() => { if (!document.hidden && !pularNoLeve('mural', 4)) adicionarMensagemFake(); }, 12000); // no leve, a cada ~48s
 
         // ===== STORY 1080x1920 =====
         // Arte completa pra postar: capa desfocada de fundo, capa grande
@@ -3277,9 +3314,15 @@
             // então funciona igual no PC e no celular, sem tocar no áudio.
             const beatMs = 60000 / 122;
             let alturas = [];
+            const ehCelular = window.innerWidth < 820;
+            let ultimoDraw = 0, quadros = 0, naTela = true;
+            if ('IntersectionObserver' in window && !canvas.dataset.obsViz) {
+                canvas.dataset.obsViz = '1';
+                new IntersectionObserver(e => { canvas.dataset.naTela = e[0].isIntersecting ? '1' : ''; }).observe(canvas);
+            }
 
             function redimensionar() {
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const dpr = Math.min(window.devicePixelRatio || 1, ehCelular ? 1 : 1.5);
                 const w = canvas.clientWidth, h = canvas.clientHeight;
                 if (!w || !h) return false;
                 const W = Math.round(w * dpr), H = Math.round(h * dpr);
@@ -3292,12 +3335,16 @@
             function draw(agora) {
                 if (modoLeve) { pararVisualizer(); return; }
                 visualizerRaf = requestAnimationFrame(draw);
-                if (!redimensionar()) return;
+                if (agora - ultimoDraw < 33) return; // ~30fps: metade do custo, mesmo efeito
+                ultimoDraw = agora;
+                if (canvas.dataset.obsViz && !canvas.dataset.naTela) return; // fora da tela não desenha
+                if ((quadros++ % 30) === 0 && !redimensionar()) return; // layout só de vez em quando
+                if (!canvas.width) return;
                 const w = canvas.width, h = canvas.height;
                 ctx.clearRect(0, 0, w, h);
                 if (!isPlaying || audio.paused) return;
 
-                const bars = Math.max(36, Math.min(90, Math.floor(w / 28)));
+                const bars = Math.max(28, Math.min(ehCelular ? 44 : 90, Math.floor(w / 28)));
                 if (alturas.length !== bars) alturas = new Array(bars).fill(0.1);
                 const faseBeat = (agora % beatMs) / beatMs;
                 const pulso = Math.exp(-faseBeat * 4.5);
@@ -3309,7 +3356,7 @@
                 grad.addColorStop(1, 'rgba(255,215,0,0.95)');
                 ctx.fillStyle = grad;
                 ctx.shadowColor = 'rgba(255,0,128,0.8)';
-                ctx.shadowBlur = Math.max(6, h * 0.04);
+                ctx.shadowBlur = ehCelular ? 0 : Math.max(6, h * 0.04); // sombra por barra é o que mais pesa no celular
 
                 for (let i = 0; i < bars; i++) {
                     const centro = Math.max(0.35, 1 - Math.abs(i / (bars - 1) - 0.5) * 1.1);
