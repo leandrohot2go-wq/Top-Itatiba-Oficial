@@ -540,7 +540,7 @@
             </div>
         </div>
 
-        <audio id="radio-top" crossorigin="anonymous"><source src="https://server27.srvsh.com.br:6674/stream" type="audio/aac"></audio>
+        <audio id="radio-top" crossorigin="anonymous" preload="auto"><source src="https://server27.srvsh.com.br:6674/stream" type="audio/aac"></audio>
 
         <div class="glass-controls">
             <button id="btn-player" class="btn-player-modern" onclick="togglePlay()">
@@ -711,6 +711,257 @@
         let querTocando = false;      // intenção do ouvinte (sobrevive a autoplay bloqueado)
         let volumeDesejado = 0.3;
 
+        // ===== MEDIA SESSION (carro/Bluetooth, tela de bloqueio e fone) =====
+        // Sem isto, o carro mostra ícone genérico e os botões do volante
+        // podem não controlar o stream. Os metadados são definidos já na
+        // entrada (logo como reserva) e trocados a cada música/capa nova.
+        const MEDIA_ARTWORK_TAMANHOS = [96, 128, 192, 256, 384, 512];
+        let mediaTituloAtual = "Rádio Top Itatiba — Ao vivo";
+        let mediaCapaAtual = "logo.png";
+        let mediaUltimaChave = "";
+        let mediaEstadoDesejado = "none";
+        let mediaUltimaAtualizacao = 0;
+
+        function urlAbsolutaMedia(src) {
+            try { return new URL(src, window.location.href).href; }
+            catch (e) { return src; }
+        }
+
+        function tipoImagemMedia(src) {
+            const limpa = String(src || "").split(/[?#]/)[0].toLowerCase();
+            // O arquivo logo.png da rádio é JPEG (como já consta no
+            // manifest/favicon); declarar o tipo certo evita o carro
+            // descartar a arte por incompatibilidade.
+            if (/(^|\/)logo\.png$/.test(limpa)) return "image/jpeg";
+            if (/\.png$/.test(limpa)) return "image/png";
+            if (/\.webp$/.test(limpa)) return "image/webp";
+            if (/\.gif$/.test(limpa)) return "image/gif";
+            return "image/jpeg";
+        }
+
+        function montarArtworkMediaSession(src) {
+            const absoluta = urlAbsolutaMedia(src || "logo.png");
+            // Capas do iTunes aceitam trocar o tamanho na própria URL:
+            // gera cada tamanho de verdade, de 96 até 512.
+            if (/\d+x\d+bb/i.test(absoluta)) {
+                return MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
+                    src: absoluta.replace(/\d+x\d+bb/i, tamanho + "x" + tamanho + "bb"),
+                    sizes: tamanho + "x" + tamanho,
+                    type: "image/jpeg"
+                }));
+            }
+            // Logo/capa genérica: versões redimensionadas nos mesmos
+            // tamanhos (o carro costuma pedir arte grande) + o arquivo
+            // original como reserva no fim da lista.
+            if (/^https?:\/\//i.test(absoluta)) {
+                const semProtocolo = absoluta.replace(/^https?:\/\//i, "");
+                const variantes = MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
+                    src: "https://images.weserv.nl/?url=" + encodeURIComponent(semProtocolo) +
+                        "&w=" + tamanho + "&h=" + tamanho + "&fit=contain&bg=050816&output=jpg",
+                    sizes: tamanho + "x" + tamanho,
+                    type: "image/jpeg"
+                }));
+                variantes.push({ src: absoluta, sizes: "300x300", type: tipoImagemMedia(absoluta) });
+                return variantes;
+            }
+            return MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
+                src: absoluta,
+                sizes: tamanho + "x" + tamanho,
+                type: tipoImagemMedia(absoluta)
+            }));
+        }
+
+        function atualizarEstadoMediaSession(estado) {
+            if (!estado) {
+                estado = !dentroDoSite ? "none"
+                    : (!audio.paused && !audio.ended ? "playing" : "paused");
+            }
+            mediaEstadoDesejado = estado;
+            if (!("mediaSession" in navigator)) return;
+            try { navigator.mediaSession.playbackState = estado; } catch (e) {}
+        }
+
+        function atualizarMediaSession(titulo, capa, forcar) {
+            const tituloLimpo = String(titulo || "").trim() || "Rádio Top Itatiba — Ao vivo";
+            const capaLimpa = String(capa || "logo.png").trim() || "logo.png";
+            mediaTituloAtual = tituloLimpo;
+            mediaCapaAtual = capaLimpa;
+            if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+            const chave = tituloLimpo + "\n" + capaLimpa;
+            if (!forcar && chave === mediaUltimaChave) {
+                atualizarEstadoMediaSession();
+                return;
+            }
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: tituloLimpo,
+                    artist: "Rádio Top 91.5 FM",
+                    album: "Ao Vivo",
+                    artwork: montarArtworkMediaSession(capaLimpa)
+                });
+                mediaUltimaChave = chave;
+            } catch (e) {
+                // Capa inválida não pode derrubar título/botões: volta pra logo.
+                if (capaLimpa !== "logo.png") {
+                    atualizarMediaSession(tituloLimpo, "logo.png", true);
+                    return;
+                }
+            }
+            atualizarEstadoMediaSession();
+        }
+
+        function limparMediaSession() {
+            mediaUltimaChave = "";
+            atualizarEstadoMediaSession("none");
+            if (!("mediaSession" in navigator)) return;
+            try { navigator.mediaSession.metadata = null; } catch (e) {}
+        }
+
+        function sincronizarInterfacePlayer(tocando) {
+            isPlaying = !!tocando;
+            const btn = document.getElementById('btn-player');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            if (iconPlay) iconPlay.style.display = tocando ? 'none' : 'block';
+            if (iconPause) iconPause.style.display = tocando ? 'block' : 'none';
+            if (btn) btn.classList.toggle('playing-pulse', !!tocando);
+            document.querySelectorAll('.bar').forEach(b => {
+                b.style.animation = tocando ? 'equalizer 1s infinite ease-in-out' : 'none';
+            });
+        }
+
+        function tocarRadio(opcoes) {
+            opcoes = opcoes || {};
+            if (!dentroDoSite) return Promise.resolve(false);
+            querTocando = true;
+            salvarSessao();
+            // Metadados antes do play: o carro já recebe capa/logo e
+            // título, em vez de abrir com o ícone genérico.
+            atualizarMediaSession(mediaTituloAtual, mediaCapaAtual);
+            clearInterval(fadeInterval);
+            audio.volume = opcoes.fade ? 0 : volumeDesejado;
+            // Stream ao vivo: ao retomar de uma pausa, recarrega pra
+            // voltar pra borda do ao vivo, não pro áudio velho do buffer.
+            if (audio.paused) { try { audio.load(); } catch (e) {} }
+            sincronizarInterfacePlayer(true);
+            atualizarEstadoMediaSession("playing");
+
+            let promessa;
+            try { promessa = audio.play(); }
+            catch (e) { promessa = Promise.reject(e); }
+            return Promise.resolve(promessa).then(() => {
+                if (!dentroDoSite) {
+                    audio.pause();
+                    sincronizarInterfacePlayer(false);
+                    atualizarEstadoMediaSession("none");
+                    return false;
+                }
+                querTocando = true;
+                sincronizarInterfacePlayer(true);
+                atualizarEstadoMediaSession("playing");
+                if (opcoes.fade) {
+                    clearInterval(fadeInterval);
+                    let vol = 0;
+                    fadeInterval = setInterval(() => {
+                        if (vol < volumeDesejado) {
+                            vol = Math.min(volumeDesejado, vol + 0.01);
+                            audio.volume = vol;
+                        } else {
+                            clearInterval(fadeInterval);
+                        }
+                    }, 50);
+                } else {
+                    audio.volume = volumeDesejado;
+                }
+                startSimulatedVisualizer();
+                return true;
+            }).catch(() => {
+                // Rede/autoplay bloqueado: botão volta pra play e o carro
+                // mostra pausado, pronto pra um toque — sem sair do player.
+                sincronizarInterfacePlayer(false);
+                audio.volume = volumeDesejado;
+                atualizarEstadoMediaSession(dentroDoSite ? "paused" : "none");
+                return false;
+            });
+        }
+
+        function pausarRadio(parar) {
+            querTocando = false;
+            clearInterval(fadeInterval);
+            audio.pause();
+            if (parar) { try { audio.currentTime = 0; } catch (e) {} }
+            sincronizarInterfacePlayer(false);
+            salvarSessao();
+            atualizarEstadoMediaSession(parar ? "none" : "paused");
+        }
+
+        function registrarControlesMediaSession() {
+            if (!("mediaSession" in navigator)) return;
+            const registrar = (acao, fn) => {
+                try { navigator.mediaSession.setActionHandler(acao, fn); }
+                catch (e) { /* navegador sem suporte a esta ação */ }
+            };
+            registrar('play', () => {
+                if (!dentroDoSite) iniciarSite();
+                else tocarRadio();
+            });
+            registrar('pause', () => pausarRadio(false));
+            registrar('stop', () => pausarRadio(true));
+            // Rádio ao vivo não tem próxima/anterior: os botões só
+            // reafirmam os metadados e buscam a música atual, sem
+            // interromper o stream nem abrir nada no celular.
+            const reafirmar = () => {
+                atualizarMediaSession(mediaTituloAtual, mediaCapaAtual, true);
+                if (dentroDoSite) atualizarMetadados();
+            };
+            registrar('previoustrack', reafirmar);
+            registrar('nexttrack', reafirmar);
+            registrar('seekbackward', null);
+            registrar('seekforward', null);
+            registrar('seekto', null);
+        }
+
+        registrarControlesMediaSession();
+        atualizarMediaSession(mediaTituloAtual, mediaCapaAtual, true);
+        atualizarEstadoMediaSession("none");
+
+        // Mantém carro/tela de bloqueio sincronizados mesmo quando a
+        // pausa/play vem do sistema (fone, Bluetooth, interrupção).
+        audio.addEventListener('play', () => {
+            if (!dentroDoSite) return;
+            querTocando = true;
+            sincronizarInterfacePlayer(true);
+            atualizarMediaSession(mediaTituloAtual, mediaCapaAtual);
+            atualizarEstadoMediaSession("playing");
+        });
+        audio.addEventListener('playing', () => {
+            if (!dentroDoSite) return;
+            sincronizarInterfacePlayer(true);
+            atualizarEstadoMediaSession("playing");
+        });
+        audio.addEventListener('pause', () => {
+            sincronizarInterfacePlayer(false);
+            if (!dentroDoSite || mediaEstadoDesejado === "none") {
+                atualizarEstadoMediaSession("none");
+            } else {
+                atualizarEstadoMediaSession("paused");
+            }
+        });
+        audio.addEventListener('ended', () => {
+            sincronizarInterfacePlayer(false);
+            atualizarEstadoMediaSession(dentroDoSite ? "paused" : "none");
+        });
+        // Em segundo plano os timers podem ser espaçados pelo Android,
+        // mas o timeupdate do áudio tocando continua: usa ele (no máximo
+        // a cada 30s) pra trocar título/capa no carro a cada música.
+        audio.addEventListener('timeupdate', () => {
+            const agora = Date.now();
+            if (dentroDoSite && !audio.paused && agora - mediaUltimaAtualizacao >= 30000) {
+                mediaUltimaAtualizacao = agora;
+                atualizarMetadados();
+            }
+        });
+
         // ===== SESSÃO PERSISTIDA (não "abrir de novo" ao voltar do 2º plano) =====
         // O Android pode matar a página do PWA em segundo plano; ao voltar,
         // ela recarrega do zero. Sem isto, caía na splash ENTRAR AGORA.
@@ -739,7 +990,17 @@
         }
         // Salva ao ir pra segundo plano/fechar — nunca reinicializa ao voltar.
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState === 'hidden') salvarSessao();
+            if (document.visibilityState === 'hidden') {
+                salvarSessao();
+                // Indo pro segundo plano (carro/tela apagada): reafirma
+                // capa/título/estado e busca a música atual. O áudio
+                // continua tocando; nada aqui pausa o stream.
+                if (dentroDoSite) {
+                    atualizarMediaSession(mediaTituloAtual, mediaCapaAtual, true);
+                    atualizarEstadoMediaSession();
+                    atualizarMetadados();
+                }
+            }
             else if (dentroDoSite) { atualizarMetadados(); destravarClipeAoVoltar(); }
         });
         window.addEventListener('pagehide', salvarSessao);
@@ -1109,66 +1370,21 @@
         }
 
         function togglePlay() {
-            if (!isPlaying) pedirPermissaoNotificacao();
-            const btn = document.getElementById('btn-player');
-            const iconPlay = document.getElementById('icon-play');
-            const iconPause = document.getElementById('icon-pause');
-
-            if(isPlaying) {
-                audio.pause(); audio.currentTime = 0;
-                iconPlay.style.display = 'block'; iconPause.style.display = 'none';
-                btn.classList.remove('playing-pulse');
-                isPlaying = false;
-                querTocando = false;
-                salvarSessao();
-                document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
+            // O estado real do áudio manda (o play/pause pode ter vindo
+            // do carro/fone): pausado toca, tocando pausa. Os dois
+            // caminhos passam pelas mesmas funções da Media Session.
+            if (audio.paused) {
+                pedirPermissaoNotificacao();
+                tocarRadio();
             } else {
-                querTocando = true;
-                salvarSessao();
-                clearInterval(fadeInterval);
-                audio.volume = volumeDesejado;
-                audio.load();
-                const promessa = audio.play();
-                iconPlay.style.display = 'none'; iconPause.style.display = 'block';
-                btn.classList.add('playing-pulse');
-                isPlaying = true;
-                document.querySelectorAll('.bar').forEach(b => b.style.animation = 'equalizer 1s infinite ease-in-out');
-                startSimulatedVisualizer();
-                if (promessa && promessa.catch) promessa.catch(() => {
-                    // Falhou (rede/autoplay): volta o botão pra play, pronto
-                    // pra um toque — sem sair do player nem perder a intenção.
-                    isPlaying = false;
-                    iconPlay.style.display = 'block'; iconPause.style.display = 'none';
-                    btn.classList.remove('playing-pulse');
-                    document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
-                });
+                pausarRadio(false);
             }
         }
 
         function fadeInAudio() {
-            audio.volume = 0;
-            audio.play().then(() => {
-                if (!dentroDoSite) { audio.pause(); isPlaying = false; return; }
-                isPlaying = true;
-                const btn = document.getElementById('btn-player');
-                document.getElementById('icon-play').style.display = 'none';
-                document.getElementById('icon-pause').style.display = 'block';
-                btn.classList.add('playing-pulse');
-                document.querySelectorAll('.bar').forEach(b => b.style.animation = 'equalizer 1s infinite ease-in-out');
-                clearInterval(fadeInterval);
-                let vol = 0;
-                fadeInterval = setInterval(() => { if (vol < volumeDesejado) { vol = Math.min(volumeDesejado, vol + 0.01); audio.volume = vol; } else { clearInterval(fadeInterval); } }, 50);
-                startSimulatedVisualizer();
-            }).catch(e => {
-                // Autoplay com som bloqueado (comum ao restaurar): fica no
-                // player com o botão de play pronto pra um toque.
-                console.log("Autoplay bloqueado.");
-                isPlaying = false;
-                audio.volume = volumeDesejado;
-                document.getElementById('icon-play').style.display = 'block';
-                document.getElementById('icon-pause').style.display = 'none';
-                document.getElementById('btn-player').classList.remove('playing-pulse');
-            });
+            // Autoplay com som bloqueado (comum ao restaurar) é tratado
+            // dentro de tocarRadio: fica no player, play pronto pra um toque.
+            tocarRadio({ fade: true });
         }
 
         function changeVolume(val) {
@@ -2290,6 +2506,13 @@
                         };
                         if(bgBlur) bgBlur.style.backgroundImage = `url('${data.tv}')`;
                     }
+                    // A capa que o robô gravou também vai pro carro,
+                    // principalmente se a busca do iTunes falhar. Não
+                    // troca uma capa boa pela imagem padrão da rádio.
+                    if (dentroDoSite && mediaTituloAtual !== "Rádio Top Itatiba — Ao vivo" &&
+                        !/top1\.jpg|logo\.png/i.test(data.tv)) {
+                        atualizarMediaSession(mediaTituloAtual, data.tv);
+                    }
                 }
                 if (data.botao) document.getElementById('link-studio').href = data.botao;
                 // Mensagem escrita no painel (célula própria, o robô não
@@ -2547,8 +2770,16 @@
             document.getElementById('reactionMenu').style.display = 'block';
             if (!opcoes.restaurando) pedirPermissaoNotificacao();
             else if ("Notification" in window && Notification.permission === "granted") registrarPushFCM();
+            // Carro/Bluetooth: metadados (logo até a capa chegar) e
+            // botões prontos já na entrada, antes do primeiro play.
+            registrarControlesMediaSession();
+            atualizarMediaSession(mediaTituloAtual, mediaCapaAtual, true);
             if (querTocando) fadeInAudio();
-            else audio.volume = volumeDesejado;
+            else {
+                audio.volume = volumeDesejado;
+                sincronizarInterfacePlayer(false);
+                atualizarEstadoMediaSession("paused");
+            }
 
             if (!siteJaInicializado) {
                 siteJaInicializado = true;
@@ -2596,7 +2827,7 @@
             if (iconPlay) iconPlay.style.display = 'block';
             if (iconPause) iconPause.style.display = 'none';
             document.querySelectorAll('.bar').forEach(b => b.style.animation = 'none');
-            if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
+            limparMediaSession();
 
             // Para o clipe da capa e invalida buscas ainda em andamento.
             clipeBuscaSeq++;
@@ -2887,6 +3118,7 @@
         }
 
         function atualizarMetadados() {
+            mediaUltimaAtualizacao = Date.now();
             const aplicar = (nomeMusica, ouvintes) => {
                 if (!dentroDoSite) return;
                 if (ouvintes !== null && ouvintes !== undefined && !isNaN(ouvintes)) ouvintesJaMostrou = true;
@@ -2894,23 +3126,46 @@
                 document.getElementById('ouvintes-sufixo').style.display = '';
                 if (!nomeMusica || nomeMusica.includes("<") || nomeMusica.includes("Error")) nomeMusica = "Rádio Top Itatiba — Ao vivo";
                 document.getElementById('nome-musica').innerText = nomeMusica;
-                if (nomeMusica !== "Rádio Top Itatiba — Ao vivo") {
-                    document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
-                    if (nomeMusica !== ultimaMusicaBuscada) {
-                        ultimaMusicaBuscada = nomeMusica;
-                        atualizarClipe(nomeMusica);
-                        adicionarAoHistorico(nomeMusica);
-                        fetch(urlGoogle, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'},
-                            body: JSON.stringify({ action:"registrar_musica", musica:nomeMusica }) }).catch(()=>{});
-                        fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(nomeMusica)}&media=music&limit=1`)
-                        .then(r=>r.json()).then(d=>{
-                            let capa=(d.results&&d.results.length)?d.results[0].artworkUrl100.replace('100x100bb','500x500bb'):'logo.png';
-                            document.getElementById('capa-album-tv').src=capa;
-                            document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
-                            if('mediaSession' in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:nomeMusica,artist:'Rádio Top 91.5 FM',album:'Ao Vivo',artwork:[{src:capa,sizes:'512x512',type:'image/jpeg'}]}); }
-                            enviarNotificacaoNativa(nomeMusica,capa);
-                        }).catch(()=>{ document.getElementById('capa-album-tv').src='logo.png'; enviarNotificacaoNativa(nomeMusica,'logo.png'); });
-                    }
+                if (nomeMusica === "Rádio Top Itatiba — Ao vivo") {
+                    // Sem música identificada: carro volta pra logo (não
+                    // fica com capa/título da música anterior) e a próxima
+                    // música de verdade dispara a busca de capa de novo.
+                    ultimaMusicaBuscada = "";
+                    atualizarMediaSession(nomeMusica, "logo.png");
+                    return;
+                }
+                document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
+                const ehNaoMusical = /vinheta|comercial|hora certa|radio top|top itatiba|intervalo|propaganda/i.test(nomeMusica);
+                if (nomeMusica !== ultimaMusicaBuscada) {
+                    ultimaMusicaBuscada = nomeMusica;
+                    // Título novo no carro na hora, com a logo até a capa
+                    // chegar — nada de esperar a busca pra sair do genérico.
+                    atualizarMediaSession(nomeMusica, "logo.png");
+                    atualizarClipe(nomeMusica);
+                    adicionarAoHistorico(nomeMusica);
+                    fetch(urlGoogle, { method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({ action:"registrar_musica", musica:nomeMusica }) }).catch(()=>{});
+                    fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(nomeMusica)}&media=music&limit=1`)
+                    .then(r=>r.json()).then(d=>{
+                        // Resposta atrasada de música que já trocou não
+                        // pode sobrescrever capa/título da música atual.
+                        if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
+                        let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i,'512x512bb'):'logo.png';
+                        document.getElementById('capa-album-tv').src=capa;
+                        document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
+                        atualizarMediaSession(nomeMusica, ehNaoMusical ? "logo.png" : capa);
+                        enviarNotificacaoNativa(nomeMusica,capa);
+                    }).catch(()=>{
+                        if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
+                        document.getElementById('capa-album-tv').src='logo.png';
+                        atualizarMediaSession(nomeMusica, "logo.png", true);
+                        enviarNotificacaoNativa(nomeMusica,'logo.png');
+                    });
+                } else {
+                    // Mesma música: garante título/capa/estado no carro
+                    // (ex.: reconectou o Bluetooth ou voltou do 2º plano).
+                    atualizarMediaSession(nomeMusica, mediaCapaAtual);
+                    atualizarEstadoMediaSession();
                 }
             };
             // Fontes em ordem: JSONP direto do Shoutcast (sem CORS, rápido),
