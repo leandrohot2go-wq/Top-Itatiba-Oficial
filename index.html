@@ -439,10 +439,15 @@
         
         <div id="secao-live" style="display:none;">
             <h2 class="section-title">🔴 TV TOP AO VIVO</h2>
-            <div class="video-container" style="border:2px solid var(--vermelho-no-ar); box-shadow:0 0 20px rgba(255,0,0,0.45);">
+            <div id="live-youtube-wrap" class="video-container" style="border:2px solid var(--vermelho-no-ar); box-shadow:0 0 20px rgba(255,0,0,0.45);">
                 <iframe id="iframe-live" title="TV Top ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </div>
-            <p style="text-align:center; font-size:13px; color:#bbb; margin:8px 0 0;">Estamos ao vivo do estúdio! Toque no play pra assistir. 🎥</p>
+            <div id="live-tiktok-wrap" style="display:none; text-align:center; padding:34px 18px; border:2px solid var(--vermelho-no-ar); border-radius:16px; box-shadow:0 0 20px rgba(255,0,0,0.45); background:linear-gradient(160deg,#160a24,#050816);">
+                <div style="font-size:44px; line-height:1;">🎵</div>
+                <p id="live-tiktok-texto" style="margin:12px 0 18px; font-weight:bold; font-size:17px;">Estamos ao vivo no TikTok!</p>
+                <a id="live-tiktok-link" href="#" target="_blank" rel="noopener" style="display:inline-block; text-decoration:none; color:white; font-weight:bold; padding:15px 26px; border-radius:999px; background:linear-gradient(135deg,#fe2c55,#9d00ff); box-shadow:0 0 18px rgba(254,44,85,0.55);">🔴 ASSISTIR AO VIVO NO TIKTOK</a>
+            </div>
+            <p id="live-legenda" style="text-align:center; font-size:13px; color:#bbb; margin:8px 0 0;">Estamos ao vivo do estúdio! Toque no play pra assistir. 🎥</p>
         </div>
 
         <div id="video"></div>
@@ -1354,30 +1359,65 @@
             const m = String(url).trim().match(/(?:youtube\.com\/(?:live\/|watch\?[^#]*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
             return m ? m[1] : "";
         }
-        let liveAtualId = "";
+        // Live do TikTok: tiktok.com/@usuario/live ou link curto vt/vm.
+        // O TikTok não deixa embutir live em site, então vira botão.
+        function validarLinkTiktokLive(url) {
+            if (!url) return null;
+            let link = String(url).trim();
+            if (!/^https?:\/\//i.test(link)) link = "https://" + link.replace(/^\/+/, "");
+            const m = link.match(/^https:\/\/(?:www\.|m\.)?tiktok\.com\/(@[A-Za-z0-9_.-]+)\/live(?:\b|[/?#])/i);
+            if (m) return { link: link, usuario: m[1] };
+            if (/^https:\/\/(?:vt|vm)\.tiktok\.com\/[A-Za-z0-9_-]+/i.test(link)) return { link: link, usuario: "" };
+            return null;
+        }
+        let liveAtualChave = "";
         function atualizarLiveTop(data) {
             const secao = document.getElementById('secao-live');
             const iframe = document.getElementById('iframe-live');
+            const wrapYt = document.getElementById('live-youtube-wrap');
+            const wrapTt = document.getElementById('live-tiktok-wrap');
+            const legenda = document.getElementById('live-legenda');
             if (!secao || !iframe) return;
-            const link = [data.live_link, data.tv_live, data.live, data.tv_link, data.tv]
-                .find(v => v && extrairIdYoutubeLive(v));
-            const id = link ? extrairIdYoutubeLive(link) : "";
-            if (!id) {
-                if (liveAtualId) { iframe.removeAttribute('src'); liveAtualId = ""; }
+            let achado = null;
+            for (const v of [data.live_link, data.tv_live, data.live, data.tv_link, data.tv]) {
+                if (!v) continue;
+                const idYt = extrairIdYoutubeLive(v);
+                if (idYt) { achado = { tipo: "youtube", id: idYt }; break; }
+                const tt = validarLinkTiktokLive(v);
+                if (tt) { achado = { tipo: "tiktok", link: tt.link, usuario: tt.usuario }; break; }
+            }
+            if (!achado) {
+                if (liveAtualChave) { iframe.removeAttribute('src'); liveAtualChave = ""; }
                 secao.style.display = 'none';
                 return;
             }
-            if (id !== liveAtualId) {
-                liveAtualId = id;
-                iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?rel=0&modestbranding=1&playsinline=1";
+            const chave = achado.tipo + ":" + (achado.id || achado.link);
+            if (chave !== liveAtualChave) {
+                liveAtualChave = chave;
+                if (achado.tipo === "youtube") {
+                    iframe.src = "https://www.youtube-nocookie.com/embed/" + achado.id + "?rel=0&modestbranding=1&playsinline=1";
+                } else {
+                    iframe.removeAttribute('src');
+                    const a = document.getElementById('live-tiktok-link');
+                    if (a) a.href = achado.link;
+                    const txt = document.getElementById('live-tiktok-texto');
+                    if (txt) txt.textContent = achado.usuario
+                        ? "Estamos ao vivo no TikTok " + achado.usuario + "!"
+                        : "Estamos ao vivo no TikTok!";
+                }
             }
+            if (wrapYt) wrapYt.style.display = achado.tipo === "youtube" ? "" : "none";
+            if (wrapTt) wrapTt.style.display = achado.tipo === "tiktok" ? "block" : "none";
+            if (legenda) legenda.textContent = achado.tipo === "tiktok"
+                ? "Estamos ao vivo do estúdio no TikTok! Toque no botão pra assistir. 🎥"
+                : "Estamos ao vivo do estúdio! Toque no play pra assistir. 🎥";
             secao.style.display = 'block';
         }
 
         function carregarConfig() {
             fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
                 atualizarLiveTop(data);
-                if (data.tv && !extrairIdYoutubeLive(data.tv)) {
+                if (data.tv && !extrairIdYoutubeLive(data.tv) && !validarLinkTiktokLive(data.tv)) {
                     let capaImg = document.getElementById('capa-album-tv');
                     let bgBlur = document.getElementById('blur-bg');
                     if(capaImg.src !== data.tv) {

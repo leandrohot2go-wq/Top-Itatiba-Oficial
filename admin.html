@@ -44,6 +44,14 @@
         .card-mural { border-top: 4px solid var(--azul); }
         .card-config { border-top: 4px solid var(--roxo); }
         .card-clipes { border-top: 4px solid var(--roxo); }
+        .card-planilha { border-top: 4px solid var(--verde); grid-column: 1 / -1; }
+        .btn-planilha { display:block; text-align:center; text-decoration:none; background:linear-gradient(135deg,#0f9d58,#00c853); color:white; font-weight:bold; padding:14px 12px; border-radius:10px; text-transform:uppercase; margin-bottom:16px; }
+        .planilha-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:10px; }
+        .aba-link { display:block; text-decoration:none; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); border-left:3px solid var(--verde); border-radius:12px; padding:12px 14px; color:white; }
+        .aba-link:hover { border-color:var(--verde); background:rgba(0,255,85,0.07); }
+        .aba-link b { display:block; font-size:14px; margin-bottom:3px; }
+        .aba-link span { display:block; font-size:12px; color:#aaa; line-height:1.4; }
+        .planilha-nota { font-size:12px; color:#aaa; line-height:1.5; margin:14px 0 0; }
         .card-stats { border-top: 4px solid var(--verde); text-align: center; }
         .input-group { margin-bottom: 15px; }
         label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; text-transform: uppercase; }
@@ -147,6 +155,7 @@
             <a href="javascript:void(0)" onclick="scrollPara('secao-noticias')">PLANTÃO TOP</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-prog')">PROGRAMAÇÃO</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-mural')">MURAL</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-planilha')">PLANILHA</a>
         </nav>
     </aside>
 
@@ -187,15 +196,16 @@
             <div id="secao-tv" class="card-admin card-tv">
                 <h3>🔴 TV Top Ao Vivo — câmera do celular</h3>
                 <ol class="instrucoes-live">
-                    <li>Abra o <b>app do YouTube</b> no celular, toque no <b>+</b> e em <b>Transmitir ao vivo</b>. Dê um título (ex.: <i>Estúdio Top ao vivo</i>) e toque em <b>Transmitir</b> — sua câmera já está no ar.</li>
-                    <li>Na live, toque em <b>Compartilhar → Copiar link</b>.</li>
-                    <li><b>Cole o link aqui embaixo</b> e toque em <b>COLOCAR NO SITE</b>. Em até 1 minuto a live aparece no site, na seção TV TOP AO VIVO.</li>
-                    <li>Pra encerrar: termine a live no YouTube e toque em <b>TIRAR DO AR</b> aqui.</li>
+                    <li><b>YouTube:</b> abra o app, toque no <b>+</b> e em <b>Transmitir ao vivo</b>. Dê um título (ex.: <i>Estúdio Top ao vivo</i>) e toque em <b>Transmitir</b> — sua câmera já está no ar.</li>
+                    <li><b>TikTok:</b> abra o app, toque no <b>+</b>, deslize até <b>LIVE</b> e toque em <b>Iniciar LIVE</b> (o TikTok pede 1.000 seguidores pra liberar live).</li>
+                    <li>Na live (YouTube ou TikTok), toque em <b>Compartilhar → Copiar link</b>.</li>
+                    <li><b>Cole o link aqui embaixo</b> e toque em <b>COLOCAR NO SITE</b>. Em até 1 minuto a live aparece no site, na seção TV TOP AO VIVO. Live do YouTube toca dentro do site; a do TikTok vira um botão bonito que abre a live no TikTok.</li>
+                    <li>Pra encerrar: termine a live no app e toque em <b>TIRAR DO AR</b> aqui.</li>
                 </ol>
                 <p class="instrucoes-live" style="padding-left:0;">Se o YouTube não liberar live pelo celular (ele pede 50 inscritos no canal), use o app gratuito <b>PRISM Live Studio</b>: conecte sua conta do YouTube nele, inicie a transmissão e copie o link da live do mesmo jeito.</p>
                 <div class="input-group">
-                    <label for="admin-tv">Link da live do YouTube</label>
-                    <input type="url" id="admin-tv" inputmode="url" placeholder="Ex: https://youtube.com/live/xxxxxxxxxxx">
+                    <label for="admin-tv">Link da live (YouTube ou TikTok)</label>
+                    <input type="url" id="admin-tv" inputmode="url" placeholder="Ex: youtube.com/live/... ou tiktok.com/@radiotopitatiba/live">
                 </div>
                 <button class="btn-tv" onclick="salvarTv()">🔴 COLOCAR NO SITE</button>
                 <button class="btn-off" style="margin-top:10px;" onclick="limparTv()">TIRAR DO AR</button>
@@ -236,6 +246,32 @@
                 <div id="admin-mural-lista" style="max-height: 250px; overflow-y: auto;"></div>
                 <button style="background: transparent; border: 1px solid var(--azul); color: var(--azul); margin-top: 15px;" onclick="carregarMuralAdmin()">ATUALIZAR LISTA</button>
             </div>
+            <div id="secao-planilha" class="card-admin card-planilha">
+                <h3>📗 Planilha da Rádio — Mural de Recado Top</h3>
+                <p class="instrucoes-live" style="padding-left:0;">É esta planilha que alimenta o site. Toque numa aba pra abrir direto nela e editar (precisa estar logado na conta Google da rádio). O que você salvar lá aparece no site em até 1 minuto.</p>
+                <a class="btn-planilha" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit" target="_blank" rel="noopener">📗 Abrir a planilha inteira</a>
+                <div class="planilha-grid">
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1757792321" target="_blank" rel="noopener"><b>Onibus</b><span>🚌 Horários de ônibus (card “Tem ônibus?” do site)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=217179485" target="_blank" rel="noopener"><b>TokensPush</b><span>🔔 Aparelhos que autorizaram notificação — não editar na mão</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=388261216" target="_blank" rel="noopener"><b>Reacoes</b><span>❤️ Reações (emojis) dos ouvintes no player</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=303966369" target="_blank" rel="noopener"><b>Mural</b><span>💬 Recados do Mural de Recados</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=357082329" target="_blank" rel="noopener"><b>cinema</b><span>🍿 Filmes em cartaz (card Cinema)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=354696639" target="_blank" rel="noopener"><b>Programacao</b><span>🕐 Grade de programação diária — também editável aqui no painel</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=2104164143" target="_blank" rel="noopener"><b>Config</b><span>⚙️ Capa da música, letreiro, temperatura e ajustes gerais (robô atualiza sozinho)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1043770765" target="_blank" rel="noopener"><b>Clipe</b><span>📺 Playlist de vídeo clipes / vídeo da semana</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1897464492" target="_blank" rel="noopener"><b>BATALHA TOP</b><span>⚔️ Enquete Batalha Top (músicas e votos)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=432222019" target="_blank" rel="noopener"><b>HistoricoMaster</b><span>📊 Relatório das mais tocadas (gerência)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=140304678" target="_blank" rel="noopener"><b>Horoscopo</b><span>🔮 Horóscopo do dia</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1926785479" target="_blank" rel="noopener"><b>Ranking</b><span>🏆 Top 5 — as mais pedidas</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1000048006" target="_blank" rel="noopener"><b>Canais</b><span>📡 Canais cadastrados da rádio</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=419507036" target="_blank" rel="noopener"><b>Anuncios</b><span>🤝 Parceiros/anúncios do carrossel do site</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=1534275574" target="_blank" rel="noopener"><b>Promocoes</b><span>🎁 Promoções Top do site</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=175961679" target="_blank" rel="noopener"><b>Equipe</b><span>🎙️ Nossa Equipe (locutores)</span></a>
+                    <a class="aba-link" href="https://docs.google.com/spreadsheets/d/1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA/edit#gid=402827487" target="_blank" rel="noopener"><b>TopHits</b><span>🔥 Top Hits do site</span></a>
+                </div>
+                <p class="planilha-nota">💡 Letreiro do Plantão, programação diária, live da TV, playlist de clipes e aviso push já dá pra editar aqui mesmo no painel, sem abrir a planilha. As abas <b>Config</b> e <b>TokensPush</b> são automáticas — evite editar na mão pra não quebrar a capa/notificações.</p>
+            </div>
+
         </div>
     </main>
 
@@ -279,7 +315,7 @@
         function carregarDadosIniciais() {
             fetch(urlGoogle + "?action=getConfig").then(r => r.json()).then(data => {
                 const linkLive = [data.live_link, data.tv_live, data.live, data.tv_link, data.tv]
-                    .find(v => v && extrairIdYoutubeAdmin(v));
+                    .find(v => v && validarLinkLiveAdmin(v));
                 document.getElementById('admin-tv').value = linkLive || "";
                 if (linkLive) document.getElementById('tv-status').textContent = "🔴 Live no ar no site agora.";
                 document.getElementById('admin-news').value = data.noticias || "";
@@ -391,6 +427,20 @@
             });
         }
 
+        // Aceita live do YouTube e do TikTok. Devolve {tipo, link}
+        // com o link normalizado (https), ou null se não for live válida.
+        function validarLinkLiveAdmin(url) {
+            if (!url) return null;
+            let link = String(url).trim();
+            if (!link) return null;
+            if (!/^https?:\/\//i.test(link)) link = "https://" + link.replace(/^\/+/, "");
+            if (extrairIdYoutubeAdmin(link)) return { tipo: "youtube", link: link };
+            if (/^https:\/\/(www\.|m\.)?tiktok\.com\/@[A-Za-z0-9_.-]+\/live(\b|[/?#])/i.test(link) ||
+                /^https:\/\/(vt|vm)\.tiktok\.com\/[A-Za-z0-9_-]+/i.test(link)) {
+                return { tipo: "tiktok", link: link };
+            }
+            return null;
+        }
         function extrairIdYoutubeAdmin(url) {
             if (!url) return "";
             const m = String(url).trim().match(/(?:youtube\.com\/(?:live\/|watch\?[^#]*v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
@@ -402,15 +452,18 @@
             enviarUpdate({ action: "update_admin", tv_link: link, live_link: link, tv_live: link }, true);
         }
         function salvarTv() {
-            const link = document.getElementById('admin-tv').value.trim();
-            if (!link) return limparTv();
-            if (!extrairIdYoutubeAdmin(link)) {
-                alert("Esse link não parece ser de uma live/vídeo do YouTube.\n\nCopie o link em Compartilhar → Copiar link, dentro da live.");
+            const bruto = document.getElementById('admin-tv').value.trim();
+            if (!bruto) return limparTv();
+            const live = validarLinkLiveAdmin(bruto);
+            if (!live) {
+                alert("Esse link não parece ser de uma live do YouTube ou do TikTok.\n\nCopie o link em Compartilhar → Copiar link, dentro da live.\nEx.: youtube.com/live/... ou tiktok.com/@radiotopitatiba/live");
                 return;
             }
-            enviarLinkLive(link);
-            document.getElementById('tv-status').textContent = "🔴 Live enviada! Aparece no site em até 1 minuto.";
-            alert("🔴 Live colocada no site!\n\nEla aparece na seção TV TOP AO VIVO em até 1 minuto.");
+            document.getElementById('admin-tv').value = live.link;
+            enviarLinkLive(live.link);
+            const onde = live.tipo === "tiktok" ? "botão pra assistir no TikTok" : "live tocando dentro do site";
+            document.getElementById('tv-status').textContent = "🔴 Live enviada (" + onde + ")! Aparece no site em até 1 minuto.";
+            alert("🔴 Live colocada no site!\n\nEla aparece na seção TV TOP AO VIVO em até 1 minuto (" + onde + ").");
         }
         function limparTv() {
             document.getElementById('admin-tv').value = "";
