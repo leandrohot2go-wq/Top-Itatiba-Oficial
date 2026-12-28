@@ -24,6 +24,19 @@
     <meta name="apple-mobile-web-app-title" content="Top Itatiba">
     <meta name="format-detection" content="telephone=no">
     <title>Rádio Top Itatiba FM - 91.5</title>
+    <meta name="description" content="Ouça ao vivo a Rádio Top Itatiba 91.5 FM: música, clipe da música que está tocando, clima de Itatiba e peça sua música.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Rádio Top Itatiba">
+    <meta property="og:title" content="Rádio Top Itatiba FM - 91.5">
+    <meta property="og:description" content="Ouça ao vivo, veja o clipe da música que está tocando e peça sua música.">
+    <meta property="og:url" content="https://www.radiotopitatiba.com.br/">
+    <meta property="og:image" content="https://www.radiotopitatiba.com.br/logo.png">
+    <meta property="og:image:width" content="300">
+    <meta property="og:image:height" content="300">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Rádio Top Itatiba FM - 91.5">
+    <meta name="twitter:description" content="Ouça ao vivo, veja o clipe da música que está tocando e peça sua música.">
+    <meta name="twitter:image" content="https://www.radiotopitatiba.com.br/logo.png">
     <script>
         // ===== MODO LEVE AUTOMÁTICO (aparelho/rede) =====
         // Roda antes de renderizar pra já abrir no modo certo, sem piscar
@@ -2890,6 +2903,68 @@
             return { linhas: storyQuebrarTexto(ctx, texto, larguraMax, maxLinhas), tamanho };
         }
 
+        // Logo desenhado em vetor: o logo.png tem só 300px e borrava/
+        // ficava quadrado feio no story. Este selo neon é nítido em
+        // qualquer tamanho e não depende de carregar imagem.
+        function storyDesenharLogoVetor(ctx, cx, cy, raio) {
+            ctx.save();
+            ctx.textAlign = 'center';
+            // Halo neon atrás do selo.
+            const halo = ctx.createRadialGradient(cx, cy, raio * 0.2, cx, cy, raio * 1.45);
+            halo.addColorStop(0, 'rgba(255,0,170,0.42)');
+            halo.addColorStop(1, 'rgba(255,0,170,0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath(); ctx.arc(cx, cy, raio * 1.45, 0, Math.PI * 2); ctx.fill();
+            // Fundo escuro do selo.
+            const fundoSelo = ctx.createRadialGradient(cx, cy - raio * 0.35, raio * 0.1, cx, cy, raio);
+            fundoSelo.addColorStop(0, '#2b0750');
+            fundoSelo.addColorStop(0.55, '#12082e');
+            fundoSelo.addColorStop(1, '#050816');
+            ctx.beginPath(); ctx.arc(cx, cy, raio, 0, Math.PI * 2);
+            ctx.fillStyle = fundoSelo; ctx.fill();
+            // Anel neon dourado -> rosa -> roxo.
+            const anel = ctx.createLinearGradient(cx - raio, cy - raio, cx + raio, cy + raio);
+            anel.addColorStop(0, '#ffd166');
+            anel.addColorStop(0.45, '#ff2fb3');
+            anel.addColorStop(1, '#8b5cf6');
+            ctx.shadowColor = 'rgba(255,0,170,0.75)';
+            ctx.shadowBlur = raio * 0.16;
+            ctx.beginPath(); ctx.arc(cx, cy, raio - raio * 0.035, 0, Math.PI * 2);
+            ctx.strokeStyle = anel; ctx.lineWidth = raio * 0.07; ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.beginPath(); ctx.arc(cx, cy, raio * 0.86, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = Math.max(1.5, raio * 0.012); ctx.stroke();
+            // Ondas de sinal + ponto.
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = raio * 0.055;
+            ctx.beginPath(); ctx.arc(cx, cy - raio * 0.42, raio * 0.30, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+            ctx.strokeStyle = '#ff4fc3'; ctx.lineWidth = raio * 0.05;
+            ctx.beginPath(); ctx.arc(cx, cy - raio * 0.42, raio * 0.46, Math.PI * 1.22, Math.PI * 1.78); ctx.stroke();
+            ctx.beginPath(); ctx.arc(cx, cy - raio * 0.42, raio * 0.062, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffd166'; ctx.fill();
+            // TOP ITATIBA 91.5 FM.
+            const gradTop = ctx.createLinearGradient(cx - raio * 0.7, 0, cx + raio * 0.7, 0);
+            gradTop.addColorStop(0, '#00e5ff');
+            gradTop.addColorStop(0.45, '#ffffff');
+            gradTop.addColorStop(1, '#ff4fc3');
+            ctx.fillStyle = gradTop;
+            ctx.shadowColor = 'rgba(255,0,170,0.55)';
+            ctx.shadowBlur = raio * 0.07;
+            ctx.font = '900 ' + Math.round(raio * 0.62) + 'px "Arial Black", Arial, sans-serif';
+            ctx.fillText('TOP', cx, cy + raio * 0.30);
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = '#ffffff';
+            try { ctx.letterSpacing = Math.round(raio * 0.055) + 'px'; } catch (e) {}
+            ctx.font = '800 ' + Math.round(raio * 0.225) + 'px Arial, sans-serif';
+            ctx.fillText('ITATIBA', cx + raio * 0.03, cy + raio * 0.58);
+            try { ctx.letterSpacing = Math.round(raio * 0.03) + 'px'; } catch (e) {}
+            ctx.fillStyle = '#ffd166';
+            ctx.font = '700 ' + Math.round(raio * 0.145) + 'px Arial, sans-serif';
+            ctx.fillText('91.5 FM', cx + raio * 0.015, cy + raio * 0.79);
+            try { ctx.letterSpacing = '0px'; } catch (e) {}
+            ctx.restore();
+        }
+
         async function gerarStory() {
             const modal = document.getElementById('modal-container');
             const modalTitle = document.getElementById('modal-title');
@@ -2916,18 +2991,15 @@
             const capaAlta = (!capaSrc || ehLogo || capaSrc.startsWith('data:'))
                 ? capaSrc
                 : 'https://images.weserv.nl/?url=' + encodeURIComponent(capaSrc.replace(/^https?:\/\//, '')) + '&w=1000&h=1000&fit=cover&output=jpg';
-            const [imgLogo, imgCapaTentativa] = await Promise.all([
-                storyCarregarImagem('logo.png'),
-                storyCarregarImagem(capaAlta)
-            ]);
-            let imgCapa = imgCapaTentativa;
-            if (!imgCapa && capaSrc && capaSrc !== capaAlta) imgCapa = await storyCarregarImagem(capaSrc);
-            if (!imgCapa) imgCapa = imgLogo;
+            // Sem capa de verdade (só a logo pequena): não estica a
+            // imagem borrada; o desenho usa o selo em vetor.
+            let imgCapa = ehLogo ? null : await storyCarregarImagem(capaAlta);
+            if (!imgCapa && !ehLogo && capaSrc && capaSrc !== capaAlta) imgCapa = await storyCarregarImagem(capaSrc);
 
-            desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas);
+            desenharStoryCanvas(ctx, imgCapa, nomeMusica, modalTitle, modalBody, canvas);
         }
 
-        function desenharStoryCanvas(ctx, imgCapa, imgLogo, nomeMusica, modalTitle, modalBody, canvas) {
+        function desenharStoryCanvas(ctx, imgCapa, nomeMusica, modalTitle, modalBody, canvas) {
             const W = 1080, H = 1920, centro = W / 2;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'alphabetic';
@@ -3043,7 +3115,17 @@
             ctx.save();
             storyRoundRect(ctx, capaX, capaY, capaSize, capaSize, 52);
             ctx.clip();
-            if (imgCapa) storyDesenharCover(ctx, imgCapa, capaX, capaY, capaSize, capaSize);
+            if (imgCapa) {
+                storyDesenharCover(ctx, imgCapa, capaX, capaY, capaSize, capaSize);
+            } else {
+                const fundoCapa = ctx.createRadialGradient(centro, capaY + capaSize * 0.38, 60, centro, capaY + capaSize / 2, capaSize * 0.72);
+                fundoCapa.addColorStop(0, '#3b0a63');
+                fundoCapa.addColorStop(0.55, '#170a38');
+                fundoCapa.addColorStop(1, '#070b24');
+                ctx.fillStyle = fundoCapa;
+                ctx.fillRect(capaX, capaY, capaSize, capaSize);
+                storyDesenharLogoVetor(ctx, centro, capaY + capaSize / 2, 292);
+            }
             const gloss = ctx.createLinearGradient(capaX, capaY, capaX + capaSize, capaY + capaSize);
             gloss.addColorStop(0, 'rgba(255,255,255,0.20)');
             gloss.addColorStop(0.32, 'rgba(255,255,255,0.03)');
@@ -3134,17 +3216,7 @@
             ctx.strokeStyle = 'rgba(255,77,184,0.75)';
             ctx.lineWidth = 3;
             ctx.stroke();
-            if (imgLogo) {
-                ctx.save();
-                storyRoundRect(ctx, 104, rodY + 24, 148, 148, 30);
-                ctx.clip();
-                storyDesenharCover(ctx, imgLogo, 104, rodY + 24, 148, 148);
-                ctx.restore();
-                storyRoundRect(ctx, 104, rodY + 24, 148, 148, 30);
-                ctx.strokeStyle = 'rgba(255,209,102,0.9)';
-                ctx.lineWidth = 3.5;
-                ctx.stroke();
-            }
+            storyDesenharLogoVetor(ctx, 178, rodY + rodH / 2, 84);
             ctx.textAlign = 'left';
             ctx.fillStyle = '#ffffff';
             ctx.font = '900 54px "Arial Black", Arial, sans-serif';
