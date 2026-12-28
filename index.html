@@ -715,7 +715,6 @@
         // Sem isto, o carro mostra ícone genérico e os botões do volante
         // podem não controlar o stream. Os metadados são definidos já na
         // entrada (logo como reserva) e trocados a cada música/capa nova.
-        const MEDIA_ARTWORK_TAMANHOS = [96, 128, 192, 256, 384, 512];
         let mediaTituloAtual = "Rádio Top Itatiba — Ao vivo";
         let mediaCapaAtual = "logo.png";
         let mediaUltimaChave = "";
@@ -729,10 +728,6 @@
 
         function tipoImagemMedia(src) {
             const limpa = String(src || "").split(/[?#]/)[0].toLowerCase();
-            // O arquivo logo.png da rádio é JPEG (como já consta no
-            // manifest/favicon); declarar o tipo certo evita o carro
-            // descartar a arte por incompatibilidade.
-            if (/(^|\/)logo\.png$/.test(limpa)) return "image/jpeg";
             if (/\.png$/.test(limpa)) return "image/png";
             if (/\.webp$/.test(limpa)) return "image/webp";
             if (/\.gif$/.test(limpa)) return "image/gif";
@@ -741,34 +736,28 @@
 
         function montarArtworkMediaSession(src) {
             const absoluta = urlAbsolutaMedia(src || "logo.png");
-            // Capas do iTunes aceitam trocar o tamanho na própria URL:
-            // gera cada tamanho de verdade, de 96 até 512.
+            // Só URLs reais e testáveis: uma entrada inválida pode fazer
+            // o Android descartar a capa inteira e o carro mostrar o
+            // ícone genérico. Nada de proxy de redimensionamento nem
+            // parâmetro de tamanho inventado.
+            // Capa do iTunes: o mzstatic serve esses tamanhos de verdade
+            // (conferidos: 128, 256 e 512 respondem 200 image/jpeg).
             if (/\d+x\d+bb/i.test(absoluta)) {
-                return MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
+                return [512, 256, 128].map(tamanho => ({
                     src: absoluta.replace(/\d+x\d+bb/i, tamanho + "x" + tamanho + "bb"),
                     sizes: tamanho + "x" + tamanho,
                     type: "image/jpeg"
                 }));
             }
-            // Logo/capa genérica: versões redimensionadas nos mesmos
-            // tamanhos (o carro costuma pedir arte grande) + o arquivo
-            // original como reserva no fim da lista.
-            if (/^https?:\/\//i.test(absoluta)) {
-                const semProtocolo = absoluta.replace(/^https?:\/\//i, "");
-                const variantes = MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
-                    src: "https://images.weserv.nl/?url=" + encodeURIComponent(semProtocolo) +
-                        "&w=" + tamanho + "&h=" + tamanho + "&fit=contain&bg=050816&output=jpg",
-                    sizes: tamanho + "x" + tamanho,
-                    type: "image/jpeg"
-                }));
-                variantes.push({ src: absoluta, sizes: "300x300", type: tipoImagemMedia(absoluta) });
-                return variantes;
+            // Logo da rádio: arquivo original, sem parâmetro, no tamanho
+            // real dele (300x300) e tipo image/png, igual ao que o
+            // servidor entrega.
+            if (/(^|\/)logo\.png$/i.test(absoluta.split(/[?#]/)[0])) {
+                return [{ src: absoluta, sizes: "300x300", type: "image/png" }];
             }
-            return MEDIA_ARTWORK_TAMANHOS.map(tamanho => ({
-                src: absoluta,
-                sizes: tamanho + "x" + tamanho,
-                type: tipoImagemMedia(absoluta)
-            }));
+            // Outra capa (planilha): URL original, sem prometer tamanho
+            // que a gente não conhece.
+            return [{ src: absoluta, type: tipoImagemMedia(absoluta) }];
         }
 
         function atualizarEstadoMediaSession(estado) {
