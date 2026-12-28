@@ -84,6 +84,14 @@
         @keyframes broadcast-pulse { 0% { box-shadow: 0 0 15px rgba(255, 0, 0, 0.3); border-color: #a10000; color: #a10000; } 100% { box-shadow: 0 0 35px rgba(255, 0, 0, 0.7); border-color: #ff3333; color: #ff3333; } }
         @keyframes blink-fast { 0% { opacity: 0.3; transform: scale(0.8); } 100% { opacity: 1; transform: scale(1.3); box-shadow: 0 0 15px var(--vermelho-no-ar); } }
 
+
+        /* CIDADE COM CLIMA: fundo do palco do clipe (skyline de Itatiba
+           desenhado em canvas, muda com horário + clima real). */
+        .palco-clipe { position: relative; overflow: hidden; isolation: isolate; padding: 4px 0 38px; background: linear-gradient(180deg, #050816 0%, #101736 55%, #1b1030 100%); border-top: 1px solid rgba(176,26,122,.35); border-bottom: 1px solid rgba(176,26,122,.35); }
+        #cidade-clima-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; display: block; }
+        .palco-clipe-conteudo { position: relative; z-index: 2; }
+        .cidade-clima-badge { position: absolute; left: 12px; bottom: 8px; z-index: 3; pointer-events: none; font-size: 11px; font-weight: 800; letter-spacing: .4px; color: #ffe9f6; background: rgba(5,8,22,.55); border: 1px solid rgba(255,77,184,.45); border-radius: 999px; padding: 4px 11px; backdrop-filter: blur(4px); text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+        @media (max-width: 480px) { .palco-clipe { padding-bottom: 36px; } .cidade-clima-badge { left: 8px; font-size: 10px; } }
         .video-embed-container { max-width: 600px; margin: 10px auto; padding: 0 10px; }
         .video-embed { position: relative; padding-bottom: 100%; height: 0; overflow: hidden; background: #000; border: 3px solid var(--magenta); box-shadow: 0 0 20px var(--magenta); border-radius: 15px; animation: video-glow 5s infinite alternate; transition: border-color 1s ease, box-shadow 1s ease; }
         @media (min-width: 768px) { .video-embed-container { max-width: 700px; } .video-embed { padding-bottom: 50%; } }
@@ -408,18 +416,24 @@
         </div>
     </div>
 
-    <div class="no-ar-indicator">
-        <span class="pulsing-dot"></span>
-        TRANSMISSÃO VIA SATÉLITE - NO AR
-        <span class="pulsing-dot"></span>
-    </div>
-    
-    <div class="video-embed-container">
-        <div class="video-embed">
-            <div id="blur-bg" class="bg-blur-layer" style="background-image: url('logo.png');"></div>
-            <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum">
-            <iframe id="clipe-tv" class="clipe-tv-iframe" title="Clipe da música tocando" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div class="palco-clipe" id="palco-clipe">
+        <canvas id="cidade-clima-canvas" aria-hidden="true"></canvas>
+        <div class="palco-clipe-conteudo">
+            <div class="no-ar-indicator">
+                <span class="pulsing-dot"></span>
+                TRANSMISSÃO VIA SATÉLITE - NO AR
+                <span class="pulsing-dot"></span>
+            </div>
+
+            <div class="video-embed-container">
+                <div class="video-embed">
+                    <div id="blur-bg" class="bg-blur-layer" style="background-image: url('logo.png');"></div>
+                    <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum">
+                    <iframe id="clipe-tv" class="clipe-tv-iframe" title="Clipe da música tocando" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+                </div>
+            </div>
         </div>
+        <div class="cidade-clima-badge" id="cidade-clima-badge">Itatiba</div>
     </div>
 
     <div class="player-bar">
@@ -1451,13 +1465,316 @@
             if (codigo >= 95) return [raio, 'tempestade'];
             return [termo, ''];
         }
+        // ===== CIDADE COM CLIMA (fundo do palco do clipe) =====
+        // Skyline desenhado em canvas (sem imagem externa): o céu muda com
+        // o horário de Itatiba (amanhecer/dia/entardecer/noite) e os efeitos
+        // com o clima real do Open-Meteo (chuva, neblina/frio, calor, limpo).
+        // Base (céu + prédios) pré-renderizada; por frame só nuvens, chuva,
+        // neblina, estrelas e a luzinha da antena — leve no celular e pausa
+        // com a aba oculta ou o palco fora da tela.
+        const cidadeClima = {
+            temp: null, codigo: null, condicao: '',
+            periodo: 'noite', efeito: 'limpo',
+            raf: 0, ultimoFrame: 0, visivel: true, naTela: true,
+            largura: 0, altura: 0, dpr: 1,
+            ceuCanvas: null, cidadeCanvas: null,
+            estrelas: [], nuvens: [], gotas: [], antenas: [],
+            reduzMovimento: !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        };
+        function horaItatiba() {
+            try {
+                const partes = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: 'numeric', minute: 'numeric', hour12: false }).formatToParts(new Date());
+                let h = 0, m = 0;
+                partes.forEach(p => { if (p.type === 'hour') h = parseInt(p.value, 10) % 24; if (p.type === 'minute') m = parseInt(p.value, 10); });
+                return h + m / 60;
+            } catch (e) { const d = new Date(); return d.getHours() + d.getMinutes() / 60; }
+        }
+        function periodoDoDia(hora) {
+            if (hora >= 5 && hora < 7.5) return 'amanhecer';
+            if (hora >= 7.5 && hora < 17) return 'dia';
+            if (hora >= 17 && hora < 19.5) return 'entardecer';
+            return 'noite';
+        }
+        function efeitoDoClima(codigo, temp) {
+            if (codigo !== null && codigo !== undefined) {
+                if ((codigo >= 51 && codigo <= 67) || (codigo >= 80 && codigo <= 82) || codigo >= 95) return 'chuva';
+                if (codigo === 45 || codigo === 48) return 'neblina';
+                if (codigo >= 71 && codigo <= 77) return 'frio';
+            }
+            if (temp !== null && temp !== undefined) {
+                if (temp >= 30) return 'calor';
+                if (temp <= 16) return 'frio';
+            }
+            if (codigo === 1 || codigo === 2 || codigo === 3) return 'nublado';
+            return 'limpo';
+        }
+        // Aleatório com semente: a cidade é sempre a mesma a cada visita.
+        function rngCidade(semente) {
+            let a = semente >>> 0;
+            return function () {
+                a |= 0; a = (a + 0x6D2B79F5) | 0;
+                let t = Math.imul(a ^ (a >>> 15), 1 | a);
+                t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+                return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+            };
+        }
+        function coresDoCeu() {
+            const p = cidadeClima.periodo, e = cidadeClima.efeito;
+            let cores = {
+                amanhecer: ['#2b3a6b', '#7a4a7e', '#e88ca0', '#f7c873'],
+                dia: ['#2f7fd0', '#5aa9e6', '#9fd3f2', '#d8f0fb'],
+                entardecer: ['#2a2356', '#6d2a6e', '#c94f7c', '#f2a65a'],
+                noite: ['#030612', '#0a1030', '#141b45', '#241a4d']
+            }[p];
+            if (e === 'chuva') cores = (p === 'noite' || p === 'entardecer')
+                ? ['#0a0f22', '#16203c', '#24304f', '#2e3a55']
+                : ['#4a5a72', '#66788f', '#8a9bb0', '#aebccb'];
+            else if (e === 'neblina' || e === 'frio') cores = (p === 'noite')
+                ? ['#060b1e', '#101a38', '#1c2a52', '#2a3c66']
+                : ['#5f7ba6', '#87a3c4', '#b3c6dc', '#dbe7f2'];
+            else if (e === 'calor' && p === 'dia') cores = ['#1f6fd6', '#4da3ec', '#8fd0f7', '#ffe3a3'];
+            else if (e === 'nublado' && p === 'dia') cores = ['#4a7fb5', '#74a3cc', '#a8c6e0', '#d5e6f2'];
+            return cores;
+        }
+        function desenharCeu(ctx, w, h) {
+            const cores = coresDoCeu();
+            const g = ctx.createLinearGradient(0, 0, 0, h);
+            g.addColorStop(0, cores[0]); g.addColorStop(0.45, cores[1]);
+            g.addColorStop(0.78, cores[2]); g.addColorStop(1, cores[3]);
+            ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+            const hora = horaItatiba(), p = cidadeClima.periodo, e = cidadeClima.efeito;
+            const nublado = (e === 'chuva' || e === 'neblina' || e === 'nublado');
+            // Sol em arco pelo dia; lua à noite (escondidos atrás de nuvem pesada).
+            if (p !== 'noite') {
+                const t = Math.min(1, Math.max(0, (hora - 5.5) / 13.5));
+                const sx = w * (0.12 + 0.76 * t), sy = h * (0.62 - 0.48 * Math.sin(Math.PI * t));
+                const raio = (e === 'calor' ? 34 : 26) * (w < 520 ? 0.75 : 1);
+                const brilho = ctx.createRadialGradient(sx, sy, 0, sx, sy, raio * (e === 'calor' ? 4.2 : 3));
+                brilho.addColorStop(0, nublado ? 'rgba(255,236,190,.35)' : 'rgba(255,226,150,.85)');
+                brilho.addColorStop(1, 'rgba(255,200,100,0)');
+                ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(sx, sy, raio * 4.2, 0, 7); ctx.fill();
+                ctx.fillStyle = nublado ? 'rgba(255,240,200,.55)' : '#ffe9a8';
+                ctx.beginPath(); ctx.arc(sx, sy, raio, 0, 7); ctx.fill();
+            } else if (!nublado || e === 'nublado') {
+                const mx = w * 0.82, my = h * 0.18, mr = 20 * (w < 520 ? 0.8 : 1);
+                const brilho = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 3.4);
+                brilho.addColorStop(0, 'rgba(210,225,255,.5)'); brilho.addColorStop(1, 'rgba(210,225,255,0)');
+                ctx.fillStyle = brilho; ctx.beginPath(); ctx.arc(mx, my, mr * 3.4, 0, 7); ctx.fill();
+                ctx.fillStyle = '#eef3ff'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, 7); ctx.fill();
+                ctx.fillStyle = cores[0]; ctx.beginPath(); ctx.arc(mx + mr * 0.45, my - mr * 0.25, mr * 0.85, 0, 7); ctx.fill();
+            }
+            // Morros ao fundo (Itatiba é cidade de serra).
+            ctx.fillStyle = p === 'dia' && e !== 'chuva' ? 'rgba(46,94,110,.55)' : 'rgba(16,22,52,.75)';
+            ctx.beginPath(); ctx.moveTo(0, h);
+            const rng = rngCidade(777);
+            for (let x = 0; x <= w; x += Math.max(40, w / 14)) {
+                ctx.lineTo(x, h * (0.66 + rng() * 0.14));
+            }
+            ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
+        }
+        function desenharPredios(ctx, w, h) {
+            const p = cidadeClima.periodo, e = cidadeClima.efeito;
+            const noite = (p === 'noite' || p === 'entardecer' || p === 'amanhecer');
+            cidadeClima.antenas = [];
+            const camadas = [
+                { semente: 1234, base: 0.98, altMin: 0.16, altMax: 0.42, cor: p === 'dia' ? 'rgba(70,92,128,.85)' : 'rgba(30,38,78,.9)', janela: 0.35 },
+                { semente: 9876, base: 1.0, altMin: 0.22, altMax: 0.58, cor: p === 'dia' && e !== 'chuva' ? '#2c3e63' : '#0b1029', janela: 1 }
+            ];
+            camadas.forEach((cam, idx) => {
+                const rng = rngCidade(cam.semente);
+                let x = -10;
+                while (x < w + 10) {
+                    const bw = 26 + rng() * 54;
+                    const bh = h * (cam.altMin + rng() * (cam.altMax - cam.altMin));
+                    const by = h * cam.base - bh;
+                    ctx.fillStyle = cam.cor;
+                    ctx.fillRect(x, by, bw, bh + 2);
+                    if (rng() < 0.3) ctx.fillRect(x + bw * 0.3, by - 7, bw * 0.4, 7); // caixa d'água / topo
+                    if (idx === 1 && bh > h * 0.44 && rng() < 0.7) {
+                        const ax = x + bw / 2;
+                        ctx.strokeStyle = cam.cor; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.moveTo(ax, by); ctx.lineTo(ax, by - 22); ctx.stroke();
+                        cidadeClima.antenas.push({ x: ax, y: by - 24, fase: rng() * 6.28 });
+                    }
+                    // Janelas: acesas à noite, reflexo de vidro de dia.
+                    const cols = Math.max(2, Math.floor(bw / 13)), rows = Math.max(3, Math.floor(bh / 17));
+                    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
+                        const sorte = rng();
+                        const acesa = noite ? sorte < 0.52 * cam.janela : sorte < 0.10;
+                        if (!acesa && !(p === 'dia' && sorte < 0.4)) continue;
+                        ctx.fillStyle = noite
+                            ? (sorte < 0.12 ? 'rgba(140,220,255,.95)' : 'rgba(255,205,110,.95)')
+                            : 'rgba(200,230,250,.5)';
+                        ctx.fillRect(x + 5 + c * ((bw - 8) / cols), by + 7 + r * ((bh - 12) / rows), 4.5, 6);
+                    }
+                    x += bw + 2 + rng() * 10;
+                }
+            });
+            // Rua / brilho no chão (molhado na chuva reflete mais).
+            const g = ctx.createLinearGradient(0, h * 0.94, 0, h);
+            g.addColorStop(0, 'rgba(0,0,0,0)');
+            g.addColorStop(1, e === 'chuva' ? 'rgba(90,140,220,.35)' : 'rgba(176,26,122,.22)');
+            ctx.fillStyle = g; ctx.fillRect(0, h * 0.94, w, h * 0.06);
+        }
+        function prepararCidade() {
+            const palco = document.getElementById('palco-clipe');
+            const canvas = document.getElementById('cidade-clima-canvas');
+            if (!palco || !canvas) return false;
+            const w = palco.clientWidth, h = palco.clientHeight;
+            if (!w || !h) return false;
+            const dpr = Math.min(window.devicePixelRatio || 1, w < 640 ? 1.25 : 1.5);
+            cidadeClima.largura = w; cidadeClima.altura = h; cidadeClima.dpr = dpr;
+            canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+            const mk = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); return [c, x]; };
+            const [ceuC, ceuX] = mk(); desenharCeu(ceuX, w, h); cidadeClima.ceuCanvas = ceuC;
+            const [cidC, cidX] = mk(); desenharPredios(cidX, w, h); cidadeClima.cidadeCanvas = cidC;
+            const rng = rngCidade(4242);
+            cidadeClima.estrelas = Array.from({ length: Math.min(110, Math.floor(w / 11)) }, () => ({ x: rng() * w, y: rng() * h * 0.55, r: 0.6 + rng() * 1.3, fase: rng() * 6.28 }));
+            cidadeClima.nuvens = Array.from({ length: 6 }, (_, i) => ({ x: rng() * w, y: h * (0.04 + rng() * 0.22), esc: 0.7 + rng() * 1.1, vel: 3 + rng() * 6, camada: i % 2 }));
+            cidadeClima.gotas = Array.from({ length: Math.min(130, Math.floor(w / 8)) }, () => ({ x: rng() * (w + 60), y: rng() * h, vel: 420 + rng() * 320, tam: 9 + rng() * 10 }));
+            return true;
+        }
+        function desenharCidade(agora) {
+            const canvas = document.getElementById('cidade-clima-canvas');
+            if (!canvas || !cidadeClima.ceuCanvas) return;
+            const ctx = canvas.getContext('2d');
+            const w = cidadeClima.largura, h = cidadeClima.altura, dpr = cidadeClima.dpr;
+            const t = agora / 1000, p = cidadeClima.periodo, e = cidadeClima.efeito;
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(cidadeClima.ceuCanvas, 0, 0);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // Estrelas piscando (noite/entardecer sem chuva nem neblina).
+            if ((p === 'noite' || p === 'entardecer') && e !== 'chuva' && e !== 'neblina') {
+                cidadeClima.estrelas.forEach(s => {
+                    ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t * 0.9 + s.fase));
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill();
+                });
+                ctx.globalAlpha = 1;
+            }
+            // Nuvens à deriva (mais e mais escuras na chuva/nublado).
+            const qtdNuvens = e === 'chuva' ? 6 : (e === 'nublado' || e === 'neblina') ? 5 : 3;
+            ctx.fillStyle = e === 'chuva' ? 'rgba(38,48,72,.88)' : (p === 'noite' ? 'rgba(24,30,64,.75)' : 'rgba(255,255,255,.82)');
+            cidadeClima.nuvens.slice(0, qtdNuvens).forEach(n => {
+                const nx = ((n.x + t * n.vel) % (w + 260)) - 130;
+                const s = n.esc * (w < 520 ? 0.75 : 1);
+                ctx.beginPath();
+                ctx.ellipse(nx, n.y, 52 * s, 15 * s, 0, 0, 7);
+                ctx.ellipse(nx - 30 * s, n.y + 5 * s, 34 * s, 12 * s, 0, 0, 7);
+                ctx.ellipse(nx + 32 * s, n.y + 5 * s, 36 * s, 12 * s, 0, 0, 7);
+                ctx.fill();
+            });
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.drawImage(cidadeClima.cidadeCanvas, 0, 0);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            // Luz vermelha das antenas piscando.
+            cidadeClima.antenas.forEach(a => {
+                if (Math.sin(t * 2.2 + a.fase) > 0.25) {
+                    ctx.fillStyle = 'rgba(255,60,60,.95)';
+                    ctx.shadowColor = 'rgba(255,0,0,.9)'; ctx.shadowBlur = 8;
+                    ctx.beginPath(); ctx.arc(a.x, a.y, 2.4, 0, 7); ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            });
+            if (e === 'chuva') {
+                ctx.strokeStyle = 'rgba(180,215,255,.55)'; ctx.lineWidth = 1.2; ctx.beginPath();
+                cidadeClima.gotas.forEach(g => {
+                    const gy = (g.y + t * g.vel) % (h + 30);
+                    const gx = g.x - gy * 0.12;
+                    ctx.moveTo(gx, gy); ctx.lineTo(gx - 2.5, gy + g.tam);
+                });
+                ctx.stroke();
+            }
+            if (e === 'neblina' || e === 'frio') {
+                for (let i = 0; i < 3; i++) {
+                    const fy = h * (0.58 + i * 0.15);
+                    const fx = Math.sin(t * 0.12 + i * 2.1) * w * 0.08;
+                    const g = ctx.createLinearGradient(0, fy - 26, 0, fy + 26);
+                    const alfa = e === 'neblina' ? 0.34 : 0.18;
+                    g.addColorStop(0, 'rgba(205,225,245,0)');
+                    g.addColorStop(0.5, `rgba(205,225,245,${alfa})`);
+                    g.addColorStop(1, 'rgba(205,225,245,0)');
+                    ctx.fillStyle = g; ctx.fillRect(fx - 40, fy - 26, w + 80, 52);
+                }
+                if (e === 'frio') { ctx.fillStyle = 'rgba(120,180,255,.10)'; ctx.fillRect(0, 0, w, h); }
+            }
+            if (e === 'calor') {
+                // Ondinhas de calor subindo do asfalto + tom quente.
+                ctx.fillStyle = 'rgba(255,170,60,.08)'; ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = 'rgba(255,220,160,.35)'; ctx.lineWidth = 1.4;
+                for (let i = 0; i < 7; i++) {
+                    const bx = (w / 7) * i + w / 14, sobe = (t * 26 + i * 37) % 70;
+                    ctx.beginPath();
+                    for (let yy = 0; yy <= 44; yy += 6) {
+                        const xx = bx + Math.sin((yy + t * 90) / 9) * 3.5;
+                        const yPos = h - 8 - sobe - yy;
+                        yy === 0 ? ctx.moveTo(xx, yPos) : ctx.lineTo(xx, yPos);
+                    }
+                    ctx.stroke();
+                }
+            }
+        }
+        function loopCidade(agora) {
+            cidadeClima.raf = 0;
+            if (!cidadeClima.visivel || !cidadeClima.naTela) return;
+            if (agora - cidadeClima.ultimoFrame >= 50) { // ~20fps: suave e leve
+                cidadeClima.ultimoFrame = agora;
+                desenharCidade(agora);
+            }
+            cidadeClima.raf = requestAnimationFrame(loopCidade);
+        }
+        function ligarCidade() {
+            if (cidadeClima.reduzMovimento) { desenharCidade(performance.now()); return; }
+            if (!cidadeClima.raf && cidadeClima.visivel && cidadeClima.naTela) {
+                cidadeClima.raf = requestAnimationFrame(loopCidade);
+            }
+        }
+        function atualizarCidadeClima(clima) {
+            if (clima) {
+                if (typeof clima.temp === 'number' && !isNaN(clima.temp)) cidadeClima.temp = clima.temp;
+                if (clima.codigo !== undefined) cidadeClima.codigo = clima.codigo;
+                if (clima.condicao) cidadeClima.condicao = clima.condicao;
+            }
+            cidadeClima.periodo = periodoDoDia(horaItatiba());
+            cidadeClima.efeito = efeitoDoClima(cidadeClima.codigo, cidadeClima.temp);
+            const badge = document.getElementById('cidade-clima-badge');
+            if (badge) {
+                const rotuloPeriodo = { amanhecer: 'amanhecendo', dia: 'dia', entardecer: 'entardecer', noite: 'noite' }[cidadeClima.periodo];
+                const partes = ['Itatiba'];
+                if (cidadeClima.temp !== null) partes.push(cidadeClima.temp + '°C');
+                partes.push(cidadeClima.condicao || rotuloPeriodo);
+                badge.textContent = partes.join(' • ');
+            }
+            if (prepararCidade()) { desenharCidade(performance.now()); ligarCidade(); }
+        }
+        (function iniciarCidadeClima() {
+            const palco = document.getElementById('palco-clipe');
+            if (!palco) return;
+            atualizarCidadeClima();
+            document.addEventListener('visibilitychange', () => {
+                cidadeClima.visivel = !document.hidden;
+                if (cidadeClima.visivel) ligarCidade();
+            });
+            if ('IntersectionObserver' in window) {
+                new IntersectionObserver(entradas => {
+                    cidadeClima.naTela = entradas[0].isIntersecting;
+                    if (cidadeClima.naTela) ligarCidade();
+                }, { threshold: 0.02 }).observe(palco);
+            }
+            let timerResize = 0;
+            window.addEventListener('resize', () => {
+                clearTimeout(timerResize);
+                timerResize = setTimeout(() => atualizarCidadeClima(), 180);
+            });
+            setInterval(() => atualizarCidadeClima(), 60000); // vira o período na hora certa
+        })();
         function buscarClima(lat, lon) {
             return fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`)
                 .then(r => r.json())
                 .then(data => {
                     const cw = data.current_weather || {};
                     const [icone, condicao] = iconeClima(cw.weathercode, cw.is_day !== 0);
-                    return { temp: Math.round(cw.temperature), icone, condicao };
+                    return { temp: Math.round(cw.temperature), icone, condicao, codigo: cw.weathercode };
                 });
         }
         function mostrarTempSplash(clima, rotulo) {
@@ -1470,6 +1787,7 @@
         }
         function getClima() {
             buscarClima(-23.0019, -46.8406).then(clima => {
+                atualizarCidadeClima(clima); // fundo do clipe segue o clima de Itatiba
                 document.getElementById('temp-itatiba').innerHTML = `${clima.icone}<span>${clima.temp}°C</span>`;
                 if (!splashTempLocal) mostrarTempSplash(clima, 'Itatiba');
             }).catch(() => {
@@ -1478,6 +1796,7 @@
             });
         }
         getClima();
+        setInterval(getClima, 10 * 60 * 1000); // clima (e a cidade) sempre atuais
 
         // Temperatura do local do visitante na boas-vindas: pede a
         // localização uma vez, depois que a entrada suave completa, e só
