@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="google-site-verification" content="sNVMg_J8ppGagpGgbVNzwkEAia307XEJgFhjRFnT3fY" />
     <link rel="icon" type="image/jpeg" href="logo.png">
+    <!-- PWA da rádio: manifest/id/scope próprios (só index.html),
+         separados do app admin (manifest-admin.json / admin.html). -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#b01a7a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Top Itatiba">
     <title>Rádio Top Itatiba FM - 91.5</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.2/color-thief.umd.js"></script>
     <script>
@@ -584,7 +592,9 @@
 
         const colorThief = new ColorThief();
 
-        if ('serviceWorker' in navigator) {
+        // SW da rádio só nesta página (nunca no admin.html, que tem o
+        // sw-admin.js próprio com escopo só do painel).
+        if ('serviceWorker' in navigator && !/admin\.html$/.test(location.pathname)) {
             navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); console.log("Service Worker Registado!"); }).catch(()=>{});
         }
 

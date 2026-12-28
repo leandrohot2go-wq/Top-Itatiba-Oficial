@@ -2,7 +2,7 @@
 // Registrado com escopo só do admin.html, pra não brigar com o sw.js
 // do site/app do ouvinte. Cache próprio (prefixo top-admin-): na
 // ativação apaga só caches antigos do admin, nunca os do site.
-const cacheName = 'top-admin-v3';
+const cacheName = 'top-admin-v4';
 
 const staticAssets = [
   './admin.html',
@@ -37,6 +37,9 @@ self.addEventListener('fetch', event => {
   // Só mexe em GET do próprio site. Apps Script (planilha), Shoutcast
   // (audiência real) e qualquer API externa passam direto.
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // App da rádio é outro app: navegação pra fora do painel passa direto.
+  if (req.mode === 'navigate' && !/admin\.html$/.test(url.pathname)) return;
+  if (/\/(index\.html|manifest\.json|sw\.js)$/.test(url.pathname)) return;
   if (req.headers.has('range')) return;
 
   const isHTML = req.mode === 'navigate' || url.pathname.endsWith('.html');
