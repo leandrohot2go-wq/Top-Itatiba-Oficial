@@ -501,6 +501,36 @@
         .battle-perc { font-size: 28px; font-weight: 900; color: white; z-index: 2; text-shadow: 0 0 10px var(--magenta); }
         .vs-divider { text-align: center; font-weight: 900; color: #ff0000; font-size: 24px; font-style: italic; text-shadow: 0 0 10px red; margin: -10px 0; z-index: 10; letter-spacing: 2px; }
 
+        /* ===== TOP NEWS: notícias automáticas (cidade, futebol, música, fofoca) ===== */
+        .top-news-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 40px 0 14px; }
+        .top-news-topo .section-title { margin: 0; }
+        .top-news-status { display: inline-flex; align-items: center; gap: 10px; color: #cfc6e8; font-size: 12px; font-weight: 700; }
+        .top-news-atualizar { border: 1px solid rgba(255,77,184,.65); background: linear-gradient(135deg, rgba(176,26,122,.35), rgba(170,0,255,.22)); color: #fff; border-radius: 999px; padding: 8px 15px; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .8px; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 12px rgba(176,26,122,.35); -webkit-tap-highlight-color: transparent; }
+        .top-news-atualizar:hover { box-shadow: 0 0 18px rgba(255,0,170,.55); }
+        .top-news-atualizar:disabled { opacity: .55; cursor: wait; }
+        .top-news-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+        .top-news-filtro { border: 1px solid rgba(170,0,255,.55); background: rgba(255,255,255,.04); color: #e9def7; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: all .25s ease; }
+        .top-news-filtro:hover { border-color: var(--magenta); color: #fff; }
+        .top-news-filtro.ativo { background: linear-gradient(90deg, var(--magenta), var(--roxo-neon)); border-color: rgba(255,255,255,.35); color: #fff; box-shadow: 0 0 16px rgba(255,0,170,.5); }
+        .top-news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 18px; }
+        .top-news-card { display: flex; flex-direction: column; overflow: hidden; text-decoration: none; color: #fff; background: linear-gradient(160deg, #1a1a2e 0%, #0d0f24 100%); border: 1px solid rgba(170,0,255,.4); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.45); transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+        .top-news-card:hover { transform: translateY(-5px); border-color: var(--magenta); box-shadow: 0 12px 30px rgba(0,0,0,.55), 0 0 22px rgba(255,0,170,.4); }
+        .top-news-foto { display: block; position: relative; aspect-ratio: 16 / 9; background: linear-gradient(135deg, var(--magenta), var(--roxo-neon) 60%, #2e003e); overflow: hidden; }
+        .top-news-foto img { width: 100%; height: 100%; display: block; object-fit: cover; }
+        .top-news-sem-foto { position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; text-shadow: 0 4px 18px rgba(0,0,0,.6); }
+        .top-news-selo { position: absolute; left: 10px; top: 10px; z-index: 2; padding: 5px 11px; border-radius: 999px; background: rgba(5,8,22,.78); border: 1px solid rgba(255,209,102,.7); color: #ffd166; font-size: 10px; font-weight: 950; letter-spacing: 1px; text-transform: uppercase; }
+        .top-news-corpo { display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 15px 16px 16px; }
+        .top-news-titulo { display: block; margin: 0; font-size: 16px; line-height: 1.35; font-weight: 850; color: #fff; }
+        .top-news-resumo { margin: 0; font-size: 13px; line-height: 1.45; color: #c9c2dd; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .top-news-meta { margin-top: auto; padding-top: 6px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; }
+        .top-news-fonte { color: #ff8fd0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .top-news-hora { color: var(--dourado); white-space: nowrap; }
+        .top-news-vazio { grid-column: 1 / -1; text-align: center; color: #cfc6e8; padding: 34px 18px; border: 1px dashed rgba(170,0,255,.5); border-radius: 16px; background: rgba(255,255,255,.03); font-size: 14px; line-height: 1.5; }
+        html.modo-leve .top-news-card { box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+        html.modo-leve .top-news-card:hover { transform: none; }
+        @media (max-width: 600px) { .top-news-grid { grid-template-columns: 1fr; gap: 14px; } .top-news-filtro { padding: 8px 13px; font-size: 11px; } .top-news-titulo { font-size: 15px; } }
+        @media (prefers-reduced-motion: reduce) { .top-news-card { transition: none; } .top-news-card:hover { transform: none; } }
+
         /* ===== MODO LEVE (aparelho fraco / rede lenta / engasgou) =====
            Sem brilho animado, sem blur e sem sombra pesada; o letreiro
            continua rolando (é só transform) e o resto fica parado e bonito. */
@@ -626,6 +656,7 @@
 
     <nav aria-label="Menu principal">
         <a href="#">HOME</a>
+        <a href="#top-news" onclick="abrirTopNews()" style="color: #ff8fd0;">TOP NEWS</a>
         <a href="javascript:void(0)" onclick="abrirModalClipes()" style="color: var(--dourado);">VÍDEO CLIPE</a>
         <a href="javascript:void(0)" id="btnInstalar" style="display:none;" onclick="instalarPWA()">BAIXAR APP</a>
         <a href="#video">TV TOP</a>
@@ -725,6 +756,23 @@
     </div>
 
     <div class="container">
+        <!-- SEÇÃO: TOP NEWS (notícias automáticas via RSS) -->
+        <div id="top-news"></div>
+        <div class="top-news-topo">
+            <h2 class="section-title">📰 TOP NEWS</h2>
+            <span class="top-news-status"><span id="top-news-status">Notícias da cidade, do futebol, da música e dos famosos</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" onclick="atualizarTopNews(true)">Atualizar</button></span>
+        </div>
+        <div class="top-news-filtros" role="group" aria-label="Categorias de notícias">
+            <button type="button" class="top-news-filtro ativo" data-top-news-filtro="todas" onclick="filtrarTopNews('todas', this)">Todas</button>
+            <button type="button" class="top-news-filtro" data-top-news-filtro="cidade" onclick="filtrarTopNews('cidade', this)">📍 Cidade e Região</button>
+            <button type="button" class="top-news-filtro" data-top-news-filtro="futebol" onclick="filtrarTopNews('futebol', this)">⚽ Futebol</button>
+            <button type="button" class="top-news-filtro" data-top-news-filtro="musica" onclick="filtrarTopNews('musica', this)">🎵 Música</button>
+            <button type="button" class="top-news-filtro" data-top-news-filtro="fofoca" onclick="filtrarTopNews('fofoca', this)">⭐ Fofoca</button>
+        </div>
+        <div class="top-news-grid" id="top-news-grid">
+            <div class="top-news-vazio">Toque em TOP NEWS no menu pra carregar as notícias do momento.</div>
+        </div>
+
         <!-- SEÇÃO: HISTÓRICO DE MÚSICAS -->
         <h2 class="section-title">📜 ÚLTIMAS MÚSICAS TOCADAS</h2>
         <div class="historico-box" id="historico-lista">
@@ -3458,6 +3506,7 @@
                 setTimeout(() => { carregarConfig(); }, 1500);
                 setTimeout(() => { carregarAnuncios(); }, 2000);
                 setTimeout(() => { carregarVideoSemana(); }, 2200);
+                iniciarTopNews();
                 setTimeout(() => {
                     atualizarMetadados();
                     if (!metadadosInterval) metadadosInterval = setInterval(() => { if (!pularNoLeve('metadados', 2)) atualizarMetadados(); }, 30000);
@@ -3924,6 +3973,245 @@
                     metadadosRetry = setTimeout(() => { metadadosRetry = null; if (dentroDoSite) atualizarMetadados(); }, 12000);
                 }
             })();
+        }
+
+        // ===== TOP NEWS: agente de notícias automático =====
+        // Fontes RSS gratuitas, sem chave, lidas no navegador via
+        // corsproxy.link (o mesmo proxy que já busca o clipe da música).
+        // Testadas em 28/12/2026: todas responderam 200 com foto e hora.
+        // A Prefeitura de Itatiba não tem RSS (só página HTML), então a
+        // cidade entra pelo Google Notícias (busca "Itatiba", que traz
+        // Prefeitura e imprensa local) + g1 Campinas e Região.
+        const TOP_NEWS_FONTES = [
+            { categoria: 'cidade', fonte: 'Itatiba', limite: 6, url: 'https://news.google.com/rss/search?q=Itatiba&hl=pt-BR&gl=BR&ceid=BR:pt-419' },
+            { categoria: 'cidade', fonte: 'g1 Campinas e Região', limite: 6, url: 'https://g1.globo.com/rss/g1/sp/campinas-regiao/' },
+            { categoria: 'futebol', fonte: 'ge.globo', limite: 8, url: 'https://ge.globo.com/rss/ge/futebol/' },
+            { categoria: 'musica', fonte: 'g1 Música', limite: 8, url: 'https://g1.globo.com/rss/g1/pop-arte/musica/' },
+            { categoria: 'fofoca', fonte: 'gshow', limite: 8, url: 'https://gshow.globo.com/rss/gshow/' }
+        ];
+        const TOP_NEWS_CATEGORIAS = {
+            cidade: { rotulo: 'Cidade e Região', icone: '📍' },
+            futebol: { rotulo: 'Futebol', icone: '⚽' },
+            musica: { rotulo: 'Música', icone: '🎵' },
+            fofoca: { rotulo: 'Fofoca', icone: '⭐' }
+        };
+        const TOP_NEWS_CACHE = 'top-news-v1';
+        const TOP_NEWS_VALIDADE = 20 * 60 * 1000; // renova a cada 20 min
+        let topNewsItens = [];
+        let topNewsFiltro = 'todas';
+        let topNewsCarregando = false;
+        let topNewsJaCarregou = false;
+        let topNewsIntervalo = null;
+        let topNewsObservador = null;
+
+        function topNewsTextoLimpo(html) {
+            const div = document.createElement('div');
+            div.innerHTML = String(html || '');
+            return (div.textContent || '').replace(/\s+/g, ' ').trim();
+        }
+        function topNewsUrlSegura(url) {
+            try {
+                const u = new URL(String(url || '').trim());
+                return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : '';
+            } catch (e) { return ''; }
+        }
+        function topNewsFotoDoItem(item, descricao) {
+            const midia = item.getElementsByTagNameNS('*', 'content')[0] ||
+                          item.getElementsByTagName('media:content')[0];
+            let foto = midia ? topNewsUrlSegura(midia.getAttribute('url')) : '';
+            if (!foto) {
+                const enc = item.getElementsByTagName('enclosure')[0];
+                if (enc && /^image\//i.test(enc.getAttribute('type') || '')) foto = topNewsUrlSegura(enc.getAttribute('url'));
+            }
+            if (!foto) {
+                const m = String(descricao || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+                if (m) foto = topNewsUrlSegura(m[1]);
+            }
+            return foto;
+        }
+        function topNewsParsear(xmlTexto, cfg) {
+            const doc = new DOMParser().parseFromString(xmlTexto, 'text/xml');
+            if (doc.getElementsByTagName('parsererror').length) throw new Error('RSS inválido');
+            const itens = [];
+            const nos = doc.getElementsByTagName('item');
+            for (let i = 0; i < nos.length && itens.length < cfg.limite; i++) {
+                const no = nos[i];
+                const ler = (tag) => {
+                    const el = no.getElementsByTagName(tag)[0];
+                    return el ? (el.textContent || '').trim() : '';
+                };
+                let titulo = topNewsTextoLimpo(ler('title'));
+                const link = topNewsUrlSegura(ler('link'));
+                if (!titulo || !link) continue;
+                // Google Notícias põe " - Fonte" no fim do título; a fonte já vai no rodapé do card.
+                const fonteFeed = topNewsTextoLimpo(ler('source'));
+                if (fonteFeed && titulo.toLowerCase().endsWith(' - ' + fonteFeed.toLowerCase())) {
+                    titulo = titulo.slice(0, titulo.length - fonteFeed.length - 3).trim();
+                }
+                const descricaoBruta = ler('description');
+                let resumo = topNewsTextoLimpo(ler('atom:subtitle') || descricaoBruta);
+                // O Google Notícias repete o título na descrição; sem resumo útil, deixa vazio.
+                if (resumo && normalizarTexto(resumo).indexOf(normalizarTexto(titulo).slice(0, 40)) === 0) resumo = '';
+                if (resumo.length > 170) resumo = resumo.slice(0, 167).trim() + '…';
+                const quando = Date.parse(ler('pubDate') || ler('dc:date') || '');
+                itens.push({
+                    categoria: cfg.categoria,
+                    titulo: titulo,
+                    link: link,
+                    resumo: resumo,
+                    foto: topNewsFotoDoItem(no, descricaoBruta),
+                    fonte: fonteFeed || cfg.fonte,
+                    quando: isNaN(quando) ? 0 : quando
+                });
+            }
+            return itens;
+        }
+        async function topNewsBuscarFonte(cfg) {
+            // corsproxy.link é a rota principal; allorigins fica de reserva
+            // (em 28/12/2026 ele estava falhando, mas pode voltar).
+            const rotas = [
+                'https://corsproxy.link/?url=' + encodeURIComponent(cfg.url),
+                'https://api.allorigins.win/raw?url=' + encodeURIComponent(cfg.url)
+            ];
+            let ultimoErro = null;
+            for (const rota of rotas) {
+                try {
+                    const r = await fetchComTimeout(rota, 20000);
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    const itens = topNewsParsear(await r.text(), cfg);
+                    if (itens.length) return itens;
+                    throw new Error('feed vazio');
+                } catch (e) { ultimoErro = e; }
+            }
+            throw ultimoErro || new Error('sem resposta');
+        }
+        function topNewsHora(quando) {
+            if (!quando) return '';
+            const diff = Date.now() - quando;
+            const min = Math.floor(diff / 60000);
+            if (min < 2) return 'agora';
+            if (min < 60) return 'há ' + min + ' min';
+            const horas = Math.floor(min / 60);
+            if (horas < 24) return 'há ' + horas + (horas === 1 ? ' hora' : ' horas');
+            const d = new Date(quando);
+            return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' }) +
+                ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+        }
+        function renderizarTopNews() {
+            const grid = document.getElementById('top-news-grid');
+            if (!grid) return;
+            const lista = topNewsItens.filter(n => topNewsFiltro === 'todas' || n.categoria === topNewsFiltro);
+            if (!lista.length) {
+                grid.innerHTML = '<div class="top-news-vazio">' +
+                    (topNewsCarregando ? 'Buscando as notícias do momento…' :
+                     topNewsJaCarregou ? 'Nenhuma notícia nesta categoria agora. Toque em Atualizar pra tentar de novo.' :
+                     'Toque em TOP NEWS no menu pra carregar as notícias do momento.') + '</div>';
+                return;
+            }
+            grid.innerHTML = lista.map(n => {
+                const cat = TOP_NEWS_CATEGORIAS[n.categoria] || { rotulo: '', icone: '📰' };
+                const foto = n.foto
+                    ? '<img src="' + escaparLetreiro(n.foto) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">'
+                    : '<span class="top-news-sem-foto" aria-hidden="true">' + cat.icone + '</span>';
+                return '<a class="top-news-card" href="' + escaparLetreiro(n.link) + '" target="_blank" rel="noopener">' +
+                    '<span class="top-news-foto">' + foto + '<span class="top-news-selo">' + cat.icone + ' ' + escaparLetreiro(cat.rotulo) + '</span></span>' +
+                    '<span class="top-news-corpo">' +
+                        '<span class="top-news-titulo">' + escaparLetreiro(n.titulo) + '</span>' +
+                        (n.resumo ? '<span class="top-news-resumo">' + escaparLetreiro(n.resumo) + '</span>' : '') +
+                        '<span class="top-news-meta"><span class="top-news-fonte">' + escaparLetreiro(n.fonte) + '</span>' +
+                        '<span class="top-news-hora">' + escaparLetreiro(topNewsHora(n.quando)) + '</span></span>' +
+                    '</span></a>';
+            }).join('');
+        }
+        function topNewsStatus(texto) {
+            const el = document.getElementById('top-news-status');
+            if (el) el.textContent = texto;
+        }
+        function filtrarTopNews(categoria, botao) {
+            topNewsFiltro = categoria;
+            document.querySelectorAll('[data-top-news-filtro]').forEach(b =>
+                b.classList.toggle('ativo', b.getAttribute('data-top-news-filtro') === categoria));
+            if (!topNewsJaCarregou && !topNewsCarregando) atualizarTopNews(false);
+            else renderizarTopNews();
+        }
+        function abrirTopNews() {
+            // Toque no menu: no modo leve é aqui que as notícias carregam.
+            if (!topNewsJaCarregou || Date.now() - topNewsUltimaBusca > TOP_NEWS_VALIDADE) atualizarTopNews(false);
+        }
+        let topNewsUltimaBusca = 0;
+        async function atualizarTopNews(manual) {
+            if (topNewsCarregando) return;
+            const btn = document.getElementById('top-news-atualizar');
+            topNewsCarregando = true;
+            if (btn) btn.disabled = true;
+            if (!topNewsItens.length) renderizarTopNews();
+            topNewsStatus('Atualizando as notícias…');
+            const resultados = await Promise.allSettled(TOP_NEWS_FONTES.map(topNewsBuscarFonte));
+            const novos = [];
+            const vistos = new Set();
+            resultados.forEach(r => {
+                if (r.status !== 'fulfilled') return;
+                r.value.forEach(n => {
+                    const chave = normalizarTexto(n.titulo);
+                    if (vistos.has(chave)) return;
+                    vistos.add(chave);
+                    novos.push(n);
+                });
+            });
+            topNewsCarregando = false;
+            if (btn) btn.disabled = false;
+            if (novos.length) {
+                novos.sort((a, b) => b.quando - a.quando);
+                topNewsItens = novos;
+                topNewsJaCarregou = true;
+                topNewsUltimaBusca = Date.now();
+                try { localStorage.setItem(TOP_NEWS_CACHE, JSON.stringify({ quando: topNewsUltimaBusca, itens: novos })); } catch (e) {}
+                const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+                topNewsStatus('Atualizado às ' + hora + ' • renova sozinho a cada 20 min');
+            } else if (topNewsItens.length) {
+                topNewsStatus('Sem conexão com as fontes agora — mostrando as últimas notícias salvas');
+            } else {
+                topNewsJaCarregou = true;
+                topNewsStatus('Não consegui buscar as notícias agora — toque em Atualizar');
+            }
+            renderizarTopNews();
+        }
+        function iniciarTopNews() {
+            // Cache primeiro: abre já com notícia na tela, sem esperar rede.
+            try {
+                const salvo = JSON.parse(localStorage.getItem(TOP_NEWS_CACHE) || 'null');
+                if (salvo && Array.isArray(salvo.itens) && salvo.itens.length) {
+                    topNewsItens = salvo.itens;
+                    topNewsJaCarregou = true;
+                    topNewsUltimaBusca = salvo.quando || 0;
+                    renderizarTopNews();
+                }
+            } catch (e) {}
+            const precisaBuscar = () => !topNewsJaCarregou || Date.now() - topNewsUltimaBusca > TOP_NEWS_VALIDADE;
+            if (modoLeve) {
+                // Leve: só busca quando a seção chega perto da tela
+                // (ou no toque do menu/filtro). Nada de baixar feed à toa.
+                const secao = document.getElementById('top-news');
+                if (secao && 'IntersectionObserver' in window) {
+                    topNewsObservador = new IntersectionObserver((entradas) => {
+                        if (entradas.some(e => e.isIntersecting)) {
+                            topNewsObservador.disconnect();
+                            topNewsObservador = null;
+                            if (precisaBuscar()) atualizarTopNews(false);
+                        }
+                    }, { rootMargin: '400px' });
+                    topNewsObservador.observe(secao);
+                }
+            } else if (precisaBuscar()) {
+                setTimeout(() => { if (dentroDoSite) atualizarTopNews(false); }, 3500);
+            }
+            if (!topNewsIntervalo) {
+                topNewsIntervalo = setInterval(() => {
+                    if (document.hidden || !dentroDoSite) return;
+                    if (modoLeve && !topNewsJaCarregou) return; // leve só depois de abrir a aba
+                    if (Date.now() - topNewsUltimaBusca >= TOP_NEWS_VALIDADE) atualizarTopNews(false);
+                }, 60000);
+            }
         }
 
         function atualizarProgramacao() {
