@@ -508,6 +508,11 @@
         .top-news-atualizar { border: 1px solid rgba(255,77,184,.65); background: linear-gradient(135deg, rgba(176,26,122,.35), rgba(170,0,255,.22)); color: #fff; border-radius: 999px; padding: 8px 15px; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .8px; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 12px rgba(176,26,122,.35); -webkit-tap-highlight-color: transparent; }
         .top-news-atualizar:hover { box-shadow: 0 0 18px rgba(255,0,170,.55); }
         .top-news-atualizar:disabled { opacity: .55; cursor: wait; }
+        .top-news-fechar { border: 1px solid rgba(255,90,90,.75); background: linear-gradient(135deg, rgba(160,20,40,.45), rgba(90,0,40,.35)); color: #fff; border-radius: 999px; padding: 8px 15px; font: inherit; font-size: 11px; font-weight: 900; letter-spacing: .8px; text-transform: uppercase; cursor: pointer; box-shadow: 0 0 12px rgba(255,60,80,.35); -webkit-tap-highlight-color: transparent; }
+        .top-news-fechar:hover { box-shadow: 0 0 18px rgba(255,60,80,.6); }
+        .top-news-fechar-rodape { justify-content: center; margin-top: 18px; }
+        .top-news-arrastar { display: none; flex-direction: column; align-items: center; gap: 2px; margin: -6px 0 14px; padding: 6px 0 2px; color: #cfc6e8; font-size: 11px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+        .top-news-arrastar::before { content: ''; width: 52px; height: 5px; border-radius: 999px; background: linear-gradient(90deg, var(--magenta), var(--roxo-neon)); box-shadow: 0 0 10px rgba(255,0,170,.55); }
         .top-news-filtros { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
         .top-news-filtro { border: 1px solid rgba(170,0,255,.55); background: rgba(255,255,255,.04); color: #e9def7; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 12px; font-weight: 900; letter-spacing: .6px; text-transform: uppercase; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: all .25s ease; }
         .top-news-filtro:hover { border-color: var(--magenta); color: #fff; }
@@ -760,7 +765,7 @@
         <div id="top-news"></div>
         <div class="top-news-topo">
             <h2 class="section-title">📰 TOP NEWS</h2>
-            <span class="top-news-status"><span id="top-news-status">Escolha um tópico pra ver as notícias</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" style="display:none" onclick="atualizarTopNews(true)">Atualizar</button></span>
+            <span class="top-news-status"><span id="top-news-status">Escolha um tópico pra ver as notícias</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" style="display:none" onclick="atualizarTopNews(true)">Atualizar</button><button type="button" class="top-news-fechar" id="top-news-fechar" style="display:none" onclick="fecharTopNews()" aria-label="Fechar notícias">✕ Fechar notícias</button></span>
         </div>
         <div class="top-news-filtros" role="group" aria-label="Categorias de notícias">
             <button type="button" class="top-news-filtro" data-top-news-filtro="cidade" onclick="filtrarTopNews('cidade', this)">📍 Cidade e Região</button>
@@ -769,7 +774,9 @@
             <button type="button" class="top-news-filtro" data-top-news-filtro="cinema" onclick="filtrarTopNews('cinema', this)">🎬 Cinema</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="fofoca" onclick="filtrarTopNews('fofoca', this)">⭐ Fofoca</button>
         </div>
+        <div class="top-news-arrastar" id="top-news-arrastar" aria-hidden="true">⌃ Arraste pra cima pra fechar</div>
         <div class="top-news-grid" id="top-news-grid"></div>
+        <div class="top-news-fechar-rodape" id="top-news-fechar-rodape" style="display:none"><button type="button" class="top-news-fechar" onclick="fecharTopNews()" aria-label="Fechar notícias">✕ Fechar notícias</button></div>
 
         <!-- SEÇÃO: HISTÓRICO DE MÚSICAS -->
         <h2 class="section-title">📜 ÚLTIMAS MÚSICAS TOCADAS</h2>
@@ -4173,12 +4180,36 @@
             topNewsItens = Object.keys(topNewsPorCategoria)
                 .reduce((acc, cat) => acc.concat(topNewsPorCategoria[cat]), []);
         }
+        function topNewsMostrarFechar(mostrar) {
+            const fechar = document.getElementById('top-news-fechar');
+            if (fechar) fechar.style.display = mostrar ? '' : 'none';
+            const rodape = document.getElementById('top-news-fechar-rodape');
+            if (rodape) rodape.style.display = mostrar ? 'flex' : 'none';
+            const arrastar = document.getElementById('top-news-arrastar');
+            if (arrastar) arrastar.style.display = mostrar ? 'flex' : 'none';
+        }
+        function fecharTopNews() {
+            topNewsFiltro = '';
+            document.querySelectorAll('[data-top-news-filtro]').forEach(b =>
+                b.classList.remove('ativo'));
+            const btn = document.getElementById('top-news-atualizar');
+            if (btn) btn.style.display = 'none';
+            topNewsMostrarFechar(false);
+            const grid = document.getElementById('top-news-grid');
+            if (grid) grid.innerHTML = '';
+            topNewsStatus('Escolha um tópico pra ver as notícias');
+            const secao = document.getElementById('top-news');
+            if (secao) secao.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
         function filtrarTopNews(categoria, botao) {
+            // Tocar de novo no tópico aberto também fecha.
+            if (topNewsFiltro === categoria) { fecharTopNews(); return; }
             topNewsFiltro = categoria;
             document.querySelectorAll('[data-top-news-filtro]').forEach(b =>
                 b.classList.toggle('ativo', b.getAttribute('data-top-news-filtro') === categoria));
             const btn = document.getElementById('top-news-atualizar');
             if (btn) btn.style.display = '';
+            topNewsMostrarFechar(true);
             const fresca = topNewsPorCategoria[categoria] && topNewsPorCategoria[categoria].length &&
                 Date.now() - (topNewsUltimaBuscaCat[categoria] || 0) <= TOP_NEWS_VALIDADE;
             if (fresca) {
@@ -4239,6 +4270,50 @@
             }
             if (topNewsFiltro === categoria) renderizarTopNews();
         }
+        let topNewsArrastoPronto = false;
+        function topNewsConfigurarArrasto() {
+            if (topNewsArrastoPronto) return;
+            topNewsArrastoPronto = true;
+            // Arrastar pra cima no cabeçalho da TOP NEWS aberta fecha
+            // e volta pros tópicos. Ouvintes passivos, sem
+            // preventDefault: a rolagem normal da página não trava;
+            // só fecha num arrasto rápido e bem vertical começando
+            // no cabeçalho, nos botões de tópico ou na alça.
+            const alvos = [
+                document.querySelector('.top-news-topo'),
+                document.querySelector('.top-news-filtros'),
+                document.getElementById('top-news-arrastar')
+            ].filter(Boolean);
+            let inicio = null;
+            const comecar = (x, y) => {
+                inicio = topNewsFiltro ? { x: x, y: y, quando: Date.now() } : null;
+            };
+            const terminar = (x, y) => {
+                if (!inicio || !topNewsFiltro) { inicio = null; return; }
+                const dy = inicio.y - y; // positivo = arrastou pra cima
+                const dx = Math.abs(x - inicio.x);
+                const duracao = Date.now() - inicio.quando;
+                inicio = null;
+                if (dy > 70 && dx < 60 && duracao < 700) fecharTopNews();
+            };
+            alvos.forEach(el => {
+                el.addEventListener('touchstart', e => {
+                    const t = e.changedTouches[0];
+                    if (t) comecar(t.clientX, t.clientY);
+                }, { passive: true });
+                el.addEventListener('touchend', e => {
+                    const t = e.changedTouches[0];
+                    if (t) terminar(t.clientX, t.clientY);
+                }, { passive: true });
+                el.addEventListener('touchcancel', () => { inicio = null; }, { passive: true });
+            });
+            // No PC, arrastar a alça com o mouse pra cima também fecha.
+            const alca = document.getElementById('top-news-arrastar');
+            if (alca) {
+                alca.addEventListener('mousedown', e => comecar(e.clientX, e.clientY));
+                alca.addEventListener('mouseup', e => terminar(e.clientX, e.clientY));
+            }
+        }
         function iniciarTopNews() {
             // Só lê o cache (sem baixar feed nenhum): serve pras
             // manchetes do letreiro e pra abrir o tópico na hora
@@ -4264,6 +4339,7 @@
                     .reduce((acc, cat) => acc.concat(topNewsPorCategoria[cat]), []);
                 if (topNewsItens.length) atualizarManchetesLetreiro();
             } catch (e) {}
+            topNewsConfigurarArrasto();
             // Renova sozinho só o tópico aberto, se ele ficar velho.
             if (!topNewsIntervalo) {
                 topNewsIntervalo = setInterval(() => {
