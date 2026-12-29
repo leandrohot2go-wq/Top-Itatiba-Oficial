@@ -760,19 +760,16 @@
         <div id="top-news"></div>
         <div class="top-news-topo">
             <h2 class="section-title">📰 TOP NEWS</h2>
-            <span class="top-news-status"><span id="top-news-status">Notícias da cidade, do futebol, da música, do cinema e dos famosos</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" onclick="atualizarTopNews(true)">Atualizar</button></span>
+            <span class="top-news-status"><span id="top-news-status">Escolha um tópico pra ver as notícias</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" style="display:none" onclick="atualizarTopNews(true)">Atualizar</button></span>
         </div>
         <div class="top-news-filtros" role="group" aria-label="Categorias de notícias">
-            <button type="button" class="top-news-filtro ativo" data-top-news-filtro="todas" onclick="filtrarTopNews('todas', this)">Todas</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="cidade" onclick="filtrarTopNews('cidade', this)">📍 Cidade e Região</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="futebol" onclick="filtrarTopNews('futebol', this)">⚽ Futebol</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="musica" onclick="filtrarTopNews('musica', this)">🎵 Música</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="cinema" onclick="filtrarTopNews('cinema', this)">🎬 Cinema</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="fofoca" onclick="filtrarTopNews('fofoca', this)">⭐ Fofoca</button>
         </div>
-        <div class="top-news-grid" id="top-news-grid">
-            <div class="top-news-vazio">Toque em TOP NEWS no menu pra carregar as notícias do momento.</div>
-        </div>
+        <div class="top-news-grid" id="top-news-grid"></div>
 
         <!-- SEÇÃO: HISTÓRICO DE MÚSICAS -->
         <h2 class="section-title">📜 ÚLTIMAS MÚSICAS TOCADAS</h2>
@@ -4012,12 +4009,16 @@
         };
         const TOP_NEWS_CACHE = 'top-news-v1';
         const TOP_NEWS_VALIDADE = 20 * 60 * 1000; // renova a cada 20 min
-        let topNewsItens = [];
-        let topNewsFiltro = 'todas';
-        let topNewsCarregando = false;
-        let topNewsJaCarregou = false;
+        // Nada carrega ao abrir o site: a seção abre só com os botões
+        // de tópico e o feed só baixa quando a pessoa toca num tópico
+        // (e só o feed daquele tópico). Cache guardado por categoria.
+        let topNewsItens = []; // agregado do cache, só pras manchetes do letreiro
+        let topNewsFiltro = ''; // nenhum tópico escolhido ainda
+        let topNewsPorCategoria = {}; // categoria -> itens
+        let topNewsUltimaBuscaCat = {}; // categoria -> quando buscou
+        let topNewsCarregandoCat = new Set();
+        let topNewsTentouCat = new Set();
         let topNewsIntervalo = null;
-        let topNewsObservador = null;
 
         function topNewsTextoLimpo(html) {
             const div = document.createElement('div');
@@ -4115,12 +4116,12 @@
         function renderizarTopNews() {
             const grid = document.getElementById('top-news-grid');
             if (!grid) return;
-            const lista = topNewsItens.filter(n => topNewsFiltro === 'todas' || n.categoria === topNewsFiltro);
+            if (!topNewsFiltro) { grid.innerHTML = ''; return; }
+            const lista = topNewsPorCategoria[topNewsFiltro] || [];
             if (!lista.length) {
                 grid.innerHTML = '<div class="top-news-vazio">' +
-                    (topNewsCarregando ? 'Buscando as notícias do momento…' :
-                     topNewsJaCarregou ? 'Nenhuma notícia nesta categoria agora. Toque em Atualizar pra tentar de novo.' :
-                     'Toque em TOP NEWS no menu pra carregar as notícias do momento.') + '</div>';
+                    (topNewsCarregandoCat.has(topNewsFiltro) ? 'Buscando as notícias do momento…' :
+                     'Nenhuma notícia neste tópico agora. Toque em Atualizar pra tentar de novo.') + '</div>';
                 return;
             }
             grid.innerHTML = lista.map(n => {
@@ -4163,26 +4164,51 @@
             const el = document.getElementById('top-news-status');
             if (el) el.textContent = texto;
         }
+        function topNewsSalvarCache() {
+            const categorias = {};
+            Object.keys(topNewsPorCategoria).forEach(cat => {
+                categorias[cat] = { quando: topNewsUltimaBuscaCat[cat] || 0, itens: topNewsPorCategoria[cat] };
+            });
+            try { localStorage.setItem(TOP_NEWS_CACHE, JSON.stringify({ categorias: categorias })); } catch (e) {}
+            topNewsItens = Object.keys(topNewsPorCategoria)
+                .reduce((acc, cat) => acc.concat(topNewsPorCategoria[cat]), []);
+        }
         function filtrarTopNews(categoria, botao) {
             topNewsFiltro = categoria;
             document.querySelectorAll('[data-top-news-filtro]').forEach(b =>
                 b.classList.toggle('ativo', b.getAttribute('data-top-news-filtro') === categoria));
-            if (!topNewsJaCarregou && !topNewsCarregando) atualizarTopNews(false);
-            else renderizarTopNews();
+            const btn = document.getElementById('top-news-atualizar');
+            if (btn) btn.style.display = '';
+            const fresca = topNewsPorCategoria[categoria] && topNewsPorCategoria[categoria].length &&
+                Date.now() - (topNewsUltimaBuscaCat[categoria] || 0) <= TOP_NEWS_VALIDADE;
+            if (fresca) {
+                const hora = new Date(topNewsUltimaBuscaCat[categoria]).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+                topNewsStatus('Atualizado às ' + hora);
+                renderizarTopNews();
+            } else if (!topNewsCarregandoCat.has(categoria)) {
+                atualizarTopNews(false);
+            } else {
+                renderizarTopNews();
+            }
         }
         function abrirTopNews() {
-            // Toque no menu: no modo leve é aqui que as notícias carregam.
-            if (!topNewsJaCarregou || Date.now() - topNewsUltimaBusca > TOP_NEWS_VALIDADE) atualizarTopNews(false);
+            // Toque no menu só rola até a seção: nenhum feed baixa
+            // até a pessoa escolher um tópico.
         }
-        let topNewsUltimaBusca = 0;
         async function atualizarTopNews(manual) {
-            if (topNewsCarregando) return;
+            const categoria = topNewsFiltro;
+            if (!categoria) { topNewsStatus('Escolha um tópico pra ver as notícias'); return; }
+            if (topNewsCarregandoCat.has(categoria)) return;
             const btn = document.getElementById('top-news-atualizar');
-            topNewsCarregando = true;
+            topNewsCarregandoCat.add(categoria);
+            topNewsTentouCat.add(categoria);
             if (btn) btn.disabled = true;
-            if (!topNewsItens.length) renderizarTopNews();
-            topNewsStatus('Atualizando as notícias…');
-            const resultados = await Promise.allSettled(TOP_NEWS_FONTES.map(topNewsBuscarFonte));
+            if (topNewsFiltro === categoria) {
+                renderizarTopNews();
+                topNewsStatus('Atualizando as notícias…');
+            }
+            const fontes = TOP_NEWS_FONTES.filter(f => f.categoria === categoria);
+            const resultados = await Promise.allSettled(fontes.map(topNewsBuscarFonte));
             const novos = [];
             const vistos = new Set();
             resultados.forEach(r => {
@@ -4194,63 +4220,55 @@
                     novos.push(n);
                 });
             });
-            topNewsCarregando = false;
+            topNewsCarregandoCat.delete(categoria);
             if (btn) btn.disabled = false;
             if (novos.length) {
                 novos.sort((a, b) => b.quando - a.quando);
-                topNewsItens = novos;
-                topNewsJaCarregou = true;
-                topNewsUltimaBusca = Date.now();
-                try { localStorage.setItem(TOP_NEWS_CACHE, JSON.stringify({ quando: topNewsUltimaBusca, itens: novos })); } catch (e) {}
-                const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
-                topNewsStatus('Atualizado às ' + hora + ' • renova sozinho a cada 20 min');
+                topNewsPorCategoria[categoria] = novos;
+                topNewsUltimaBuscaCat[categoria] = Date.now();
+                topNewsSalvarCache();
                 atualizarManchetesLetreiro();
-            } else if (topNewsItens.length) {
-                topNewsStatus('Sem conexão com as fontes agora — mostrando as últimas notícias salvas');
-            } else {
-                topNewsJaCarregou = true;
-                topNewsStatus('Não consegui buscar as notícias agora — toque em Atualizar');
+                if (topNewsFiltro === categoria) {
+                    const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
+                    topNewsStatus('Atualizado às ' + hora);
+                }
+            } else if (topNewsFiltro === categoria) {
+                topNewsStatus(topNewsPorCategoria[categoria] && topNewsPorCategoria[categoria].length
+                    ? 'Sem conexão com as fontes agora — mostrando as últimas notícias salvas'
+                    : 'Não consegui buscar as notícias agora — toque em Atualizar');
             }
-            renderizarTopNews();
+            if (topNewsFiltro === categoria) renderizarTopNews();
         }
         function iniciarTopNews() {
-            // Cache primeiro: abre já com notícia na tela, sem esperar rede.
+            // Só lê o cache (sem baixar feed nenhum): serve pras
+            // manchetes do letreiro e pra abrir o tópico na hora
+            // quando a pessoa tocar. Aceita o formato antigo do cache.
             try {
                 const salvo = JSON.parse(localStorage.getItem(TOP_NEWS_CACHE) || 'null');
-                if (salvo && Array.isArray(salvo.itens) && salvo.itens.length) {
-                    topNewsItens = salvo.itens;
-                    topNewsJaCarregou = true;
-                    topNewsUltimaBusca = salvo.quando || 0;
-                    // Cache antigo, de antes da categoria Cinema: força
-                    // buscar de novo pra ela entrar sem esperar 20 min.
-                    if (!topNewsItens.some(n => n.categoria === 'cinema')) topNewsUltimaBusca = 0;
-                    renderizarTopNews();
-                    atualizarManchetesLetreiro();
-                }
-            } catch (e) {}
-            const precisaBuscar = () => !topNewsJaCarregou || Date.now() - topNewsUltimaBusca > TOP_NEWS_VALIDADE;
-            if (modoLeve) {
-                // Leve: só busca quando a seção chega perto da tela
-                // (ou no toque do menu/filtro). Nada de baixar feed à toa.
-                const secao = document.getElementById('top-news');
-                if (secao && 'IntersectionObserver' in window) {
-                    topNewsObservador = new IntersectionObserver((entradas) => {
-                        if (entradas.some(e => e.isIntersecting)) {
-                            topNewsObservador.disconnect();
-                            topNewsObservador = null;
-                            if (precisaBuscar()) atualizarTopNews(false);
+                if (salvo && salvo.categorias) {
+                    Object.keys(salvo.categorias).forEach(cat => {
+                        const c = salvo.categorias[cat];
+                        if (c && Array.isArray(c.itens) && c.itens.length) {
+                            topNewsPorCategoria[cat] = c.itens;
+                            topNewsUltimaBuscaCat[cat] = c.quando || 0;
                         }
-                    }, { rootMargin: '400px' });
-                    topNewsObservador.observe(secao);
+                    });
+                } else if (salvo && Array.isArray(salvo.itens)) {
+                    salvo.itens.forEach(n => {
+                        if (!n || !n.categoria) return;
+                        (topNewsPorCategoria[n.categoria] = topNewsPorCategoria[n.categoria] || []).push(n);
+                        topNewsUltimaBuscaCat[n.categoria] = salvo.quando || 0;
+                    });
                 }
-            } else if (precisaBuscar()) {
-                setTimeout(() => { if (dentroDoSite) atualizarTopNews(false); }, 3500);
-            }
+                topNewsItens = Object.keys(topNewsPorCategoria)
+                    .reduce((acc, cat) => acc.concat(topNewsPorCategoria[cat]), []);
+                if (topNewsItens.length) atualizarManchetesLetreiro();
+            } catch (e) {}
+            // Renova sozinho só o tópico aberto, se ele ficar velho.
             if (!topNewsIntervalo) {
                 topNewsIntervalo = setInterval(() => {
-                    if (document.hidden || !dentroDoSite) return;
-                    if (modoLeve && !topNewsJaCarregou) return; // leve só depois de abrir a aba
-                    if (Date.now() - topNewsUltimaBusca >= TOP_NEWS_VALIDADE) atualizarTopNews(false);
+                    if (document.hidden || !dentroDoSite || !topNewsFiltro) return;
+                    if (Date.now() - (topNewsUltimaBuscaCat[topNewsFiltro] || 0) >= TOP_NEWS_VALIDADE) atualizarTopNews(false);
                 }, 60000);
             }
         }
