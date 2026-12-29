@@ -501,7 +501,7 @@
         .battle-perc { font-size: 28px; font-weight: 900; color: white; z-index: 2; text-shadow: 0 0 10px var(--magenta); }
         .vs-divider { text-align: center; font-weight: 900; color: #ff0000; font-size: 24px; font-style: italic; text-shadow: 0 0 10px red; margin: -10px 0; z-index: 10; letter-spacing: 2px; }
 
-        /* ===== TOP NEWS: notícias automáticas (cidade, futebol, música, fofoca) ===== */
+        /* ===== TOP NEWS: notícias automáticas (cidade, futebol, música, cinema, fofoca) ===== */
         .top-news-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 40px 0 14px; }
         .top-news-topo .section-title { margin: 0; }
         .top-news-status { display: inline-flex; align-items: center; gap: 10px; color: #cfc6e8; font-size: 12px; font-weight: 700; }
@@ -760,13 +760,14 @@
         <div id="top-news"></div>
         <div class="top-news-topo">
             <h2 class="section-title">📰 TOP NEWS</h2>
-            <span class="top-news-status"><span id="top-news-status">Notícias da cidade, do futebol, da música e dos famosos</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" onclick="atualizarTopNews(true)">Atualizar</button></span>
+            <span class="top-news-status"><span id="top-news-status">Notícias da cidade, do futebol, da música, do cinema e dos famosos</span><button type="button" class="top-news-atualizar" id="top-news-atualizar" onclick="atualizarTopNews(true)">Atualizar</button></span>
         </div>
         <div class="top-news-filtros" role="group" aria-label="Categorias de notícias">
             <button type="button" class="top-news-filtro ativo" data-top-news-filtro="todas" onclick="filtrarTopNews('todas', this)">Todas</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="cidade" onclick="filtrarTopNews('cidade', this)">📍 Cidade e Região</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="futebol" onclick="filtrarTopNews('futebol', this)">⚽ Futebol</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="musica" onclick="filtrarTopNews('musica', this)">🎵 Música</button>
+            <button type="button" class="top-news-filtro" data-top-news-filtro="cinema" onclick="filtrarTopNews('cinema', this)">🎬 Cinema</button>
             <button type="button" class="top-news-filtro" data-top-news-filtro="fofoca" onclick="filtrarTopNews('fofoca', this)">⭐ Fofoca</button>
         </div>
         <div class="top-news-grid" id="top-news-grid">
@@ -2456,10 +2457,15 @@
             partes.push(dicaExercicioClima());
             return '<span class="noticia-item noticia-clima">' + icone + '<span>ITATIBA ' + cidadeClima.temp + '°C</span> ' + partes.join(' • ') + '</span>';
         }
-        // O letreiro junta: mensagem do painel + clima (com ícone) + texto
-        // do robô. O item antigo do robô com a temperatura sai quando o
-        // clima já entrou com ícone, pra não repetir "ITATIBA 21°C".
+        // O letreiro junta: mensagem do painel + clima (com ícone) +
+        // manchetes da TOP NEWS + texto do robô. O item antigo do robô
+        // com a temperatura sai quando o clima já entrou com ícone, pra
+        // não repetir "ITATIBA 21°C".
         let letreiroConfigAtual = { painel: '', texto: '', noticias: [] };
+        // Manchetes da TOP NEWS que passam no letreiro; quem preenche é
+        // atualizarManchetesLetreiro(), na seção da TOP NEWS, a cada
+        // renovação das notícias (e já do cache, ao abrir o site).
+        let manchetesTopNewsLetreiro = [];
         function escaparLetreiro(t) {
             return String(t).replace(/[&<>"']/g, c =>
                 ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2471,6 +2477,13 @@
             if (letreiroConfigAtual.painel) itens.push(`<span class="noticia-item" style="color:white;"><span>📣</span> ${escaparLetreiro(letreiroConfigAtual.painel)}</span>`);
             const climaItem = itemClimaLetreiro();
             if (climaItem) itens.push(climaItem);
+            // Manchetes da TOP NEWS depois do painel e do clima, sem
+            // repetir uma manchete igual à mensagem do painel.
+            const manchetes = manchetesTopNewsLetreiro.filter(m =>
+                m && m.trim().toLowerCase() !== (letreiroConfigAtual.painel || '').trim().toLowerCase());
+            if (manchetes.length) {
+                itens.push(`<span class="noticia-item" style="color:white;"><span>📰 TOP NEWS:</span> ${manchetes.map(escaparLetreiro).join(' • ')}</span>`);
+            }
             if (letreiroConfigAtual.texto && letreiroConfigAtual.texto.length > 10) {
                 itens.push(`<span class="noticia-item" style="color:white;">${escaparLetreiro(letreiroConfigAtual.texto)}</span>`);
             } else {
@@ -3987,12 +4000,14 @@
             { categoria: 'cidade', fonte: 'g1 Campinas e Região', limite: 6, url: 'https://g1.globo.com/rss/g1/sp/campinas-regiao/' },
             { categoria: 'futebol', fonte: 'ge.globo', limite: 8, url: 'https://ge.globo.com/rss/ge/futebol/' },
             { categoria: 'musica', fonte: 'g1 Música', limite: 8, url: 'https://g1.globo.com/rss/g1/pop-arte/musica/' },
+            { categoria: 'cinema', fonte: 'g1 Cinema', limite: 8, url: 'https://g1.globo.com/rss/g1/pop-arte/cinema/' },
             { categoria: 'fofoca', fonte: 'gshow', limite: 8, url: 'https://gshow.globo.com/rss/gshow/' }
         ];
         const TOP_NEWS_CATEGORIAS = {
             cidade: { rotulo: 'Cidade e Região', icone: '📍' },
             futebol: { rotulo: 'Futebol', icone: '⚽' },
             musica: { rotulo: 'Música', icone: '🎵' },
+            cinema: { rotulo: 'Cinema', icone: '🎬' },
             fofoca: { rotulo: 'Fofoca', icone: '⭐' }
         };
         const TOP_NEWS_CACHE = 'top-news-v1';
@@ -4123,6 +4138,27 @@
                     '</span></a>';
             }).join('');
         }
+        function atualizarManchetesLetreiro() {
+            // Principais manchetes pro Plantão Top: a mais nova da
+            // cidade, do futebol e do cinema, e a mais nova entre
+            // música e fofoca. Sem repetir título.
+            const maisNova = (cats) => topNewsItens
+                .filter(n => cats.indexOf(n.categoria) >= 0)
+                .sort((a, b) => b.quando - a.quando)[0];
+            const escolhidas = [maisNova(['cidade']), maisNova(['futebol']),
+                                maisNova(['cinema']), maisNova(['musica', 'fofoca'])];
+            const vistos = new Set();
+            manchetesTopNewsLetreiro = escolhidas
+                .filter(n => n && n.titulo)
+                .map(n => n.titulo)
+                .filter(t => {
+                    const chave = normalizarTexto(t);
+                    if (vistos.has(chave)) return false;
+                    vistos.add(chave);
+                    return true;
+                });
+            renderizarLetreiro();
+        }
         function topNewsStatus(texto) {
             const el = document.getElementById('top-news-status');
             if (el) el.textContent = texto;
@@ -4168,6 +4204,7 @@
                 try { localStorage.setItem(TOP_NEWS_CACHE, JSON.stringify({ quando: topNewsUltimaBusca, itens: novos })); } catch (e) {}
                 const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
                 topNewsStatus('Atualizado às ' + hora + ' • renova sozinho a cada 20 min');
+                atualizarManchetesLetreiro();
             } else if (topNewsItens.length) {
                 topNewsStatus('Sem conexão com as fontes agora — mostrando as últimas notícias salvas');
             } else {
@@ -4184,7 +4221,11 @@
                     topNewsItens = salvo.itens;
                     topNewsJaCarregou = true;
                     topNewsUltimaBusca = salvo.quando || 0;
+                    // Cache antigo, de antes da categoria Cinema: força
+                    // buscar de novo pra ela entrar sem esperar 20 min.
+                    if (!topNewsItens.some(n => n.categoria === 'cinema')) topNewsUltimaBusca = 0;
                     renderizarTopNews();
+                    atualizarManchetesLetreiro();
                 }
             } catch (e) {}
             const precisaBuscar = () => !topNewsJaCarregou || Date.now() - topNewsUltimaBusca > TOP_NEWS_VALIDADE;
