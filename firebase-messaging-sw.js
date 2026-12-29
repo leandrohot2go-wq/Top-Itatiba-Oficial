@@ -38,8 +38,10 @@ messaging.onBackgroundMessage((payload) => {
     : 'top-aviso-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8));
   const notificationOptions = {
     body: d.body || '',
-    icon: d.icon || 'logo.png',
-    badge: 'logo.png',
+    icon: d.icon || 'icon-aviso.png',
+    // Badge = ícone da barra de status: silhueta branca com
+    // transparência (sino). Logo opaco aqui vira ponto branco.
+    badge: 'badge-aviso.png',
     tag: tag,
     renotify: true,
     // Aviso do painel fica até a pessoa tocar/dispensar (onde o

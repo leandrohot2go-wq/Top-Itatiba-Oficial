@@ -1,4 +1,6 @@
-// Rádio Top Itatiba — Service Worker v8
+// Rádio Top Itatiba — Service Worker v9
+// v9: ícones de notificação próprios (badge nota/sino + icon-aviso)
+// no cache, pra barra de status não mostrar ponto branco.
 // v8: clique em notificação não foca a janela do admin (/admin/).
 // v7: volta o logo original (logo.png) como ícone do app.
 // v5: arquivos de push/manifesto
@@ -11,12 +13,15 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v8';
+const cacheName = 'top-itatiba-v9';
 
 const staticAssets = [
   './top1.jpg',
   './banner.jpg',
-  './logo.png'
+  './logo.png',
+  './badge-musica.png',
+  './badge-aviso.png',
+  './icon-aviso.png'
 ];
 
 self.addEventListener('install', event => {

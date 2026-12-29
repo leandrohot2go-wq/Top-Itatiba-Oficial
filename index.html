@@ -1586,7 +1586,7 @@
                         const n = (payload && (payload.notification || payload.data)) || {};
                         const tag = d.tag || (d.aviso_id ? "top-aviso-" + d.aviso_id
                             : "top-aviso-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8));
-                        mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", "logo.png", tag, true, d.url, d.sound);
+                        mostrarNotificacao(n.title || "📻 Rádio Top Itatiba", n.body || "", d.icon || "icon-aviso.png", tag, true, d.url, d.sound);
                     });
                 }
                 pushRegistroConcluido = true;
@@ -1609,7 +1609,13 @@
             const opcoes = {
                 body: corpo,
                 icon: icone || "logo.png",
-                badge: "logo.png",
+                // Badge é o ícone pequeno da barra de status: o
+                // Android desenha só a silhueta (canal alfa) em
+                // branco — logo colorido/opaco aqui vira um ponto
+                // branco sem forma. Por isso badge próprio por tipo:
+                // sino pro aviso do painel, nota musical pra troca
+                // de música. Animação nesse ícone a web não permite.
+                badge: urgente ? "badge-aviso.png" : "badge-musica.png",
                 tag: tag || "top-aviso",
                 renotify: true,
                 requireInteraction: !!urgente,
