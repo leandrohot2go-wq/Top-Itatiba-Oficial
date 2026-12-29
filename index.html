@@ -51,6 +51,26 @@
                 if (q.get('leve') === '1') return { leve: true, origem: 'manual', motivos: ['forçado por ?leve=1'], pontos: 99, redeFraca: false, aparelhoFraco: false };
                 if (q.get('completo') === '1') return { leve: false, origem: 'manual', motivos: ['forçado por ?completo=1'], pontos: 0, redeFraca: false, aparelhoFraco: false };
             } catch (e) {}
+            // PC (mouse/trackpad + tela grande): sempre completo. O vigia
+            // de fps e a régua de aparelho/rede foram feitos pro celular;
+            // no PC eles derrubavam clipe, visualizador e brilhos sem
+            // necessidade (foi o que aconteceu em 28/12: capa sem clipe e
+            // sem efeito da batida). Os efeitos já são limitados (~30fps
+            // no visualizador, cidade leve), então o PC aguenta. Só o
+            // ?leve=1 manual força o leve aqui.
+            var ehDesktop = false;
+            try {
+                var ponteiroFino = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+                var telaGrande = Math.min(screen.width || 0, screen.height || 0) > 600 &&
+                    Math.max(screen.width || 0, screen.height || 0) >= 1024;
+                ehDesktop = !!(ponteiroFino && telaGrande);
+            } catch (e) {}
+            if (ehDesktop) {
+                // Limpa a memória de "engasgou" gravada por versões
+                // anteriores, pra ela não voltar a derrubar os efeitos.
+                try { localStorage.removeItem('top-itatiba-modo-leve-v1'); } catch (e) {}
+                return { leve: false, origem: 'desktop', motivos: ['PC: modo completo'], pontos: 0, redeFraca: false, aparelhoFraco: false, desktop: true };
+            }
             // Aparelho: núcleos e memória (quando o navegador informa).
             var nucleos = navigator.hardwareConcurrency || 0;
             if (nucleos && nucleos <= 2) { pontos += 3; motivos.push(nucleos + ' núcleos'); }
@@ -267,6 +287,9 @@
         /* PLAYER & CONTROLES */
         .player-bar { background: linear-gradient(90deg, #120c22 0%, #2e003e 100%); color: white; padding: 25px 15px; display: flex; flex-direction: column; align-items: center; gap: 15px; box-shadow: 0 -5px 30px rgba(0,0,0,0.9); border-top: 2px solid var(--magenta); position: relative; overflow: hidden; transition: border-color 1s ease; }
         #visualizer-canvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.55; pointer-events: none; }
+        /* No PC o efeito da batida aparece mais forte atrás do player */
+        @media (min-width: 821px) { #visualizer-canvas { opacity: 0.8; } }
+        .player-bar > div { position: relative; z-index: 2; }
         .album-cover { width: 50px; height: 50px; background: #000; border-radius: 10px; border: 2px solid var(--magenta); display: flex; align-items: center; justify-content: center; overflow: hidden; box-shadow: 0 0 15px var(--magenta); flex-shrink: 0; z-index: 2;}
         .bars { display: flex; align-items: flex-end; height: 30px; gap: 3px; } .bar { width: 6px; background: var(--dourado); animation: equalizer 1s infinite ease-in-out; } .bar:nth-child(2) { animation-delay: -0.25s !important; } .bar:nth-child(3) { animation-delay: -0.5s !important; } .bar:nth-child(4) { animation-delay: -0.75s !important; } @keyframes equalizer { 0% { height: 10px; } 50% { height: 25px; background: var(--magenta); } 100% { height: 10px; } }
         .status-text { font-size: 10px; color: var(--dourado); letter-spacing: 1px; font-weight: bold; text-transform: uppercase; }
@@ -921,7 +944,9 @@
             });
         })();
         // Bateria baixa sem carregar: leve pra economizar; plugou, volta.
+        // No PC não: notebook com bateria baixa não pode perder os efeitos.
         (function vigiarBateria() {
+            if (window.__topDesempenho && window.__topDesempenho.desktop) return;
             if (!navigator.getBattery) return;
             navigator.getBattery().then(bateria => {
                 const conferir = () => {
@@ -939,7 +964,10 @@
         // seguidas, cai pro leve. Antes era 24fps e o celular travava
         // a ~30fps sem o vigia perceber.
         (function vigiarEngasgo() {
-            if (modoLeve) return;
+            // No PC o vigia não derruba os efeitos: aba pesada/muitas abas
+            // abertas faziam o fps cair e o site perdia clipe e batida
+            // por 7 dias. O vigia é proteção do celular.
+            if (modoLeve || (window.__topDesempenho && window.__topDesempenho.desktop)) return;
             let ultimo = 0, inicioJanela = 0, frames = 0, longos = 0, janelasRuins = 0, medindo = false;
             function medir(agora) {
                 if (modoLeve || document.hidden) { medindo = false; return; }
@@ -2654,7 +2682,7 @@
                 "lançamento pop brasileiro clipe oficial"
             ];
             const instancias = await listarInstanciasInvidious();
-            for (const base of instancias.slice(0, 3)) {
+            for (const base of instancias.slice(0, 2)) {
                 const resultados = [];
                 for (const q of consultas) {
                     try {
@@ -3318,6 +3346,10 @@
             let ultimoDraw = 0, quadros = 0, naTela = true;
             if ('IntersectionObserver' in window && !canvas.dataset.obsViz) {
                 canvas.dataset.obsViz = '1';
+                // Começa assumindo que está na tela (o player fica no topo):
+                // o observer confirma/corrige logo em seguida. Sem isto, se
+                // o primeiro callback atrasasse, o efeito ficava sem desenhar.
+                canvas.dataset.naTela = '1';
                 new IntersectionObserver(e => { canvas.dataset.naTela = e[0].isIntersecting ? '1' : ''; }).observe(canvas);
             }
 
@@ -3608,7 +3640,7 @@
             if (invidiousInstancias) return invidiousInstancias;
             const reserva = ["https://yt.chocolatemoo53.com"];
             try {
-                const r = await fetchComTimeout("https://api.invidious.io/instances.json?sort_by=health", 6000);
+                const r = await fetchComTimeout("https://api.invidious.io/instances.json?sort_by=health", 4000);
                 const lista = await r.json();
                 const boas = lista
                     .filter(par => par[1] && par[1].api && par[1].cors && par[1].type === "https" && !(par[1].monitor && par[1].monitor.down))
@@ -3628,8 +3660,13 @@
                 const dur = v.lengthSeconds || 0;
                 if (dur && (dur < 60 || dur > 900)) return; // fora short e vídeo longo demais
                 const titulo = normalizarTexto(v.title);
-                const casamentos = tokens.filter(w => titulo.split(" ").includes(w)).length;
-                if (casamentos < 2) return; // sem casamento mínimo, melhor ficar na capa
+                const palavras = titulo.split(" ");
+                const casados = tokens.filter(w => palavras.includes(w));
+                const casamentos = casados.length;
+                // Casamento mínimo: 2 palavras, ou 1 palavra forte (nome da
+                // música longo, ex.: "coringa") entre os primeiros resultados.
+                const forte = casados.some(w => w.length >= 6);
+                if (casamentos < 2 && !(forte && idx < 3)) return;
                 // Ranking do YouTube manda; título/canal só desempatam.
                 let nota = Math.max(0, 30 - idx * 6) + casamentos * 4;
                 if (v.authorVerified) nota += 3;
@@ -3643,9 +3680,9 @@
         async function buscarClipeInvidious(nomeMusica) {
             const instancias = await listarInstanciasInvidious();
             const q = encodeURIComponent(nomeMusica + " clipe oficial");
-            for (const base of instancias.slice(0, 3)) {
+            for (const base of instancias.slice(0, 2)) {
                 try {
-                    const r = await fetchComTimeout(base + "/api/v1/search?q=" + q + "&type=video&region=BR", 9000);
+                    const r = await fetchComTimeout(base + "/api/v1/search?q=" + q + "&type=video&region=BR", 5000);
                     if (!r.ok) continue;
                     const id = escolherVideo(await r.json(), nomeMusica);
                     if (id) return id;
@@ -3654,14 +3691,48 @@
             return null;
         }
 
+        // Extrai os resultados da página de busca do YouTube (videoRenderer:
+        // id, título e duração) pra escolher com o mesmo critério do
+        // Invidious, em vez de pegar o primeiro id que aparecer.
+        function extrairResultadosYouTube(html) {
+            const resultados = [];
+            const vistos = {};
+            const re = /"videoRenderer":\{"videoId":"([\w-]{11})"/g;
+            let m;
+            while ((m = re.exec(html)) && resultados.length < 12) {
+                const videoId = m[1];
+                if (vistos[videoId]) continue;
+                vistos[videoId] = true;
+                const trecho = html.slice(m.index, m.index + 4000);
+                const t = trecho.match(/"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"/);
+                let titulo = "";
+                if (t) { try { titulo = JSON.parse('"' + t[1] + '"'); } catch (e) { titulo = t[1]; } }
+                const d = trecho.match(/"lengthText":\{[\s\S]{0,220}?"simpleText":"([\d:]+)"/);
+                let segundos = 0;
+                if (d) segundos = d[1].split(":").reduce((acc, p) => acc * 60 + (parseInt(p, 10) || 0), 0);
+                resultados.push({ type: "video", videoId: videoId, title: titulo, lengthSeconds: segundos, authorVerified: /"verified"/.test(trecho) });
+            }
+            return resultados;
+        }
+
         async function buscarClipeYouTubeProxy(nomeMusica) {
+            const yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(nomeMusica + " clipe oficial");
+            // Rota principal hoje: corsproxy.link entrega a página de
+            // resultados do YouTube com CORS aberto (testado em 28/12:
+            // ~2s, primeiro resultado era o clipe oficial de Jão - Coringa).
+            // As instâncias Invidious passaram a responder 403 (anti-robô).
             try {
-                const yt = "https://www.youtube.com/results?search_query=" + encodeURIComponent(nomeMusica + " clipe oficial");
-                const r = await fetchComTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(yt), 15000);
+                const r = await fetchComTimeout("https://corsproxy.link/?url=" + encodeURIComponent(yt), 15000);
+                if (r.ok) {
+                    const id = escolherVideo(extrairResultadosYouTube(await r.text()), nomeMusica);
+                    if (id) return id;
+                }
+            } catch (e) { /* tenta a próxima rota */ }
+            try {
+                const r = await fetchComTimeout("https://api.allorigins.win/get?url=" + encodeURIComponent(yt), 20000);
                 if (!r.ok) return null;
                 const dados = await r.json();
-                const m = (dados.contents || "").match(/"videoId":"([\w-]{11})"/);
-                return m ? m[1] : null;
+                return escolherVideo(extrairResultadosYouTube(dados.contents || ""), nomeMusica);
             } catch (e) { return null; }
         }
 
@@ -3674,22 +3745,28 @@
             if (!nomeMusica || nomeMusica.length < 4 ||
                 /vinheta|comercial|hora certa|radio top|top itatiba|intervalo|propaganda|ao vivo/i.test(nomeMusica)) return;
             if (clipeCache[nomeMusica]) { mostrarClipe(clipeCache[nomeMusica], nomeMusica, seq); return; }
-            let videoId = await buscarClipeInvidious(nomeMusica);
-            if (!videoId && seq === clipeBuscaSeq) videoId = await buscarClipeYouTubeProxy(nomeMusica);
+            // YouTube via proxy primeiro (rota que funciona hoje); Invidious
+            // virou reserva, porque as instâncias respondem 403 e a espera
+            // delas atrasava o clipe metade da música.
+            let videoId = await buscarClipeYouTubeProxy(nomeMusica);
+            if (!videoId && seq === clipeBuscaSeq) videoId = await buscarClipeInvidious(nomeMusica);
             if (seq !== clipeBuscaSeq || nomeMusica !== clipeMusicaAtual) return; // música já trocou
             if (videoId) {
                 clipeCache[nomeMusica] = videoId;
+                delete clipeTentativas[nomeMusica];
                 mostrarClipe(videoId, nomeMusica, seq);
-            } else if (!clipeTentativas[nomeMusica]) {
-                // Busca falhou (rede do celular/instância): tenta de novo em 20s
-                // se a música ainda for a mesma. Enquanto isso, fica a capa.
-                clipeTentativas[nomeMusica] = 1;
+            } else if ((clipeTentativas[nomeMusica] || 0) < 4) {
+                // Busca falhou (rede/instância fora): tenta de novo algumas
+                // vezes enquanto a música for a mesma, em vez de desistir na
+                // primeira e ficar só na capa a música inteira.
+                clipeTentativas[nomeMusica] = (clipeTentativas[nomeMusica] || 0) + 1;
+                const espera = 15000 * clipeTentativas[nomeMusica];
                 setTimeout(() => {
-                    if (dentroDoSite && clipeMusicaAtual === nomeMusica && !clipeVideoIdAtual) {
+                    if (dentroDoSite && !modoLeve && clipeMusicaAtual === nomeMusica && !clipeVideoIdAtual) {
                         clipeMusicaAtual = "";
                         atualizarClipe(nomeMusica);
                     }
-                }, 20000);
+                }, espera);
             }
             // sem clipe: fica a capa, do jeito que o Leandro pediu
         }
