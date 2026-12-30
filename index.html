@@ -253,23 +253,26 @@
         }
         @media (max-width: 600px) {
             .palco-clipe { padding-bottom: 18px; }
-            .cidade-clima-card { width: calc(100% - 20px); margin-top: 12px; padding: 14px; gap: 12px; border-radius: 21px; }
+            /* Celular: dica desce pra baixo do clima em largura total,
+               senão a caixinha estreita empilha palavra por palavra. */
+            .cidade-clima-card { width: calc(100% - 20px); margin-top: 12px; padding: 14px; gap: 10px 12px; border-radius: 21px; flex-wrap: wrap; }
             .clima-card-icone { width: 62px; height: 62px; }
             .clima-card-icone .icone-svg { width: 38px; height: 38px; }
+            .clima-card-texto { flex: 1 1 0; min-width: 0; }
             .clima-card-temp { font-size: 38px; }
             .clima-card-condicao { font-size: 15px; }
-            .clima-card-dica { flex-basis: 128px; padding: 9px 10px; font-size: 11px; border-radius: 15px; }
+            .clima-card-dica { flex: 1 1 100%; width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 12.5px; line-height: 1.35; border-radius: 15px; }
             .clima-card-dica .icone-svg { width: 21px; height: 21px; }
         }
         @media (max-width: 390px) {
-            .cidade-clima-card { gap: 10px; padding: 12px; }
+            .cidade-clima-card { gap: 8px 10px; padding: 12px; }
             .clima-card-icone { width: 54px; height: 54px; }
             .clima-card-icone .icone-svg { width: 33px; height: 33px; }
             .clima-card-cidade { font-size: 10px; letter-spacing: 1.1px; }
             .clima-card-temp { font-size: 33px; }
             .clima-card-condicao { font-size: 13px; }
             .clima-card-meta { font-size: 10px; }
-            .clima-card-dica { flex-basis: 104px; gap: 6px; padding: 8px; font-size: 10px; }
+            .clima-card-dica { flex: 1 1 100%; width: 100%; gap: 8px; padding: 9px 11px; font-size: 12px; }
         }
         @media (prefers-reduced-motion: reduce) { .cidade-clima-card::before, .cidade-clima-card::after { animation: none; } }
         .video-embed-container { max-width: 600px; margin: 4px auto 10px; padding: 0 10px; }
