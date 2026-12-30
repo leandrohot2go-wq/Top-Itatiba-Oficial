@@ -4350,28 +4350,51 @@
         }
 
         function atualizarProgramacao() {
-            fetch(urlGoogle + "?action=getProgramacao").then(r => r.json()).then(data => {
-                const hora = new Date().getHours();
-                const listaProg = document.getElementById('prog-lista');
-                let html = "";
-                let idNoAr = "prog-23";
-                if (hora >= 6 && hora < 12) idNoAr = "prog-06";
-                else if (hora >= 12 && hora < 18) idNoAr = "prog-12";
-                
-                data.forEach(item => {
-                    const noAr = (item.id === idNoAr) ? 'no-ar' : '';
-                    html += `
-                        <div class="prog-card ${noAr}" id="${item.id}">
-                            <div class="prog-hora">${item.hora}</div>
-                            <div class="prog-info">
-                                <h4>${item.titulo}</h4>
-                                <p>${item.descricao}</p>
-                            </div>
-                            <div class="badge-live">NO AR 🔴</div>
-                        </div>`;
-                });
-                listaProg.innerHTML = html;
-            }).catch(() => {});
+            // Nova grade estilo variada sertanejo+pop (aprovada 30/12/2026)
+            const semana = [
+                [0,4,"00h–04h","Corujão da Top","Lentas, clássicos, MPB e flashback"],
+                [4,5,"04h–05h","Transição","O ritmo sobe aos poucos"],
+                [5,6,"05h–06h","Musical Leve","Sertanejo e pop pra acordar"],
+                [6,9,"06h–09h","Despertador Top","Recado de ouvinte, hora certa e temperatura"],
+                [9,10,"09h–10h","Show da Manhã","Pedidos no WhatsApp e interação"],
+                [10,10.5,"10h–10h30","Expresso Top","30 min de música direto, sem intervalo"],
+                [10.5,12,"10h30–12h","Musical","Sertanejo, pop e pagode variado"],
+                [12,12.5,"12h–12h30","Expresso Top","30 min de música direto"],
+                [12.5,13,"12h30–13h","Top 10 Itatiba","As mais pedidas da cidade"],
+                [13,14,"13h–14h","Trio Top","Você monta a sequência de 3 músicas"],
+                [14,15,"14h–15h","Tarde Total","Sucesso atrás de sucesso"],
+                [15,15.5,"15h–15h30","Expresso Top","30 min de música direto"],
+                [15.5,16,"15h30–16h","Canta Aí Top","Canta o trecho no WhatsApp que a gente descobre"],
+                [16,17,"16h–17h","As 8 Melhores da Top","As mais pedidas do dia em sequência"],
+                [17,18,"17h–18h","Paradão Sertanejo","Só sertanejo"],
+                [18,19,"18h–19h","Vai na Boa Top","Volta pra casa com música e trânsito (sexta: Sextou Top)"],
+                [19,19.5,"19h–19h30","Expresso Top","30 min de música direto"],
+                [19.5,20,"19h30–20h","Musical","Variadas sertanejo e pop"],
+                [20,23,"20h–23h","Love Night","Românticas pra fechar o dia"],
+                [23,24,"23h–00h","Clássicos Top","Flashback e clássicos"]
+            ];
+            const sabado = [
+                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Musical Leve","Pra começar o sábado"],
+                [6,10,"06h–10h","Manhã de Sábado Top","Pedidos no WhatsApp"],[10,10.5,"10h–10h30","Expresso Top","30 min direto"],
+                [10.5,12,"10h30–12h","Musical Festa","Sertanejo e pop animado"],[12,13,"12h–13h","Ranking Top da Semana","As 20 mais pedidas"],
+                [13,18,"13h–18h","Tarde de Sábado","Festa, Trio Top e Canta Aí"],[18,22,"18h–22h","Noite de Sábado Top","Esquenta do sabadão"],
+                [22,24,"22h–00h","Clássicos Top","Flashback"]
+            ];
+            const domingo = [
+                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Musical Leve","Domingo tranquilo"],
+                [6,10,"06h–10h","Domingo Top","Leve, pra família"],[10,10.5,"10h–10h30","Expresso Top","30 min direto"],
+                [10.5,12,"10h30–12h","Musical","Variadas"],[12,14,"12h–14h","Almoço com a Top","Sertanejo raiz e modão"],
+                [14,18,"14h–18h","Tarde de Domingo","Pedidos, Trio e As 8 Melhores"],[18,22,"18h–22h","Love Night","Românticas de domingo"],
+                [22,24,"22h–00h","Clássicos Top","Flashback"]
+            ];
+            const agora = new Date();
+            const dia = agora.getDay();
+            const grade = dia === 6 ? sabado : (dia === 0 ? domingo : semana);
+            const horaAtual = agora.getHours() + agora.getMinutes() / 60;
+            document.getElementById('prog-lista').innerHTML = grade.map(function(item) {
+                const noAr = (horaAtual >= item[0] && horaAtual < item[1]) ? 'no-ar' : '';
+                return '<div class="prog-card ' + noAr + '"><div class="prog-hora">' + item[2] + '</div><div class="prog-info"><h4>' + item[3] + '</h4><p>' + item[4] + '</p></div><div class="badge-live">NO AR 🔴</div></div>';
+            }).join('');
         }
 
         let isReactionsOpen = false;
