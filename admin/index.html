@@ -55,6 +55,17 @@
         .planilha-nota { font-size:12px; color:#aaa; line-height:1.5; margin:14px 0 0; }
         .card-stats { border-top: 4px solid var(--verde); text-align: center; }
         .card-estatisticas { border-top: 4px solid var(--azul); grid-column: 1 / -1; }
+        .card-alerta { border-top: 4px solid #ff3355; grid-column: 1 / -1; }
+        .status-pill { display:inline-block; padding:8px 18px; border-radius:99px; font-weight:bold; font-size:18px; background:#333; }
+        .status-pill.online { background:rgba(0,255,85,.15); color:var(--verde); border:1px solid var(--verde); }
+        .status-pill.fora { background:rgba(255,51,85,.18); color:#ff5c7a; border:1px solid #ff3355; }
+        .status-pill.autodj { background:rgba(243,182,68,.15); color:var(--dourado); border:1px solid var(--dourado); }
+        .alerta-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:12px; margin:16px 0; }
+        .alerta-item { background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.12); border-radius:14px; padding:14px; }
+        .alerta-item span { display:block; font-size:11px; color:#aaa; text-transform:uppercase; margin-bottom:5px; }
+        .alerta-item b { font-size:17px; overflow-wrap:break-word; }
+        .lista-simples { margin:0; padding-left:20px; line-height:1.7; font-size:14px; }
+        .card-ranking { border-top: 4px solid var(--dourado); }
         .estat-fonte { font-size: 12px; color: #aaa; margin: -6px 0 16px; }
         .estat-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
         .estat-numero { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 14px 10px; text-align: center; }
@@ -165,6 +176,7 @@
         </div>
         <nav>
             <a href="#" class="active">DASHBOARD</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-alerta')">🚨 ALERTA</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-stats')">AUDIÊNCIA</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-estatisticas')">ESTATÍSTICAS</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-tv')">TV AO VIVO</a>
@@ -186,6 +198,20 @@
         </header>
 
         <div class="grid-cards">
+            <!-- ALERTA FORA DO AR / STATUS DO STREAMING -->
+            <div id="secao-alerta" class="card-admin card-alerta">
+                <h3>🚨 Status da Rádio — Alerta Fora do Ar</h3>
+                <p><span id="alerta-pill" class="status-pill">CHECANDO…</span></p>
+                <div class="alerta-grid">
+                    <div class="alerta-item"><span>Ouvintes reais agora</span><b id="alerta-ouvintes">--</b></div>
+                    <div class="alerta-item"><span>Tocando agora</span><b id="alerta-musica">--</b></div>
+                    <div class="alerta-item"><span>Última checagem</span><b id="alerta-hora">--</b></div>
+                    <div class="alerta-item"><span>Fonte</span><b id="alerta-fonte">Estúdio / ao vivo</b></div>
+                </div>
+                <button class="btn-tv" id="btn-alertas" onclick="ativarAlertasAdmin()">🔔 ATIVAR ALERTAS NESTE APARELHO</button>
+                <p class="estat-nota" id="alerta-nota">Este painel checa o streaming a cada 30 segundos. Com o app do admin aberto, você recebe notificação e vibração se a rádio cair, ficar sem música ou entrar no AutoDJ reserva, e também quando voltar. Ative os alertas neste aparelho pra registrar seu celular para o aviso push com o app fechado (vigia no servidor).</p>
+            </div>
+
             <!-- AUDIÊNCIA EM TEMPO REAL -->
             <div id="secao-stats" class="card-admin card-stats">
                 <h3>Ouvintes Online</h3>
@@ -224,6 +250,17 @@
                     </div>
                 </div>
                 <p class="estat-nota" id="estat-nota"></p>
+            </div>
+
+            <div class="card-admin card-mural">
+                <h3>🎵 Últimas Músicas Tocadas</h3>
+                <ol class="lista-simples" id="ultimas-musicas"><li>Carregando…</li></ol>
+                <button style="background:transparent;border:1px solid var(--azul);color:var(--azul);margin-top:15px;" onclick="carregarUltimasMusicas()">ATUALIZAR</button>
+            </div>
+            <div class="card-admin card-ranking">
+                <h3>🏆 Top 5 — Mais Pedidas</h3>
+                <ol class="lista-simples" id="ranking-lista"><li>Carregando…</li></ol>
+                <button style="background:transparent;border:1px solid var(--dourado);color:var(--dourado);margin-top:15px;" onclick="carregarRanking()">ATUALIZAR</button>
             </div>
 
             <!-- DISPARADOR DE AVISOS PUSH -->
@@ -330,7 +367,7 @@
             if(sessionStorage.getItem('top_auth') === 'liberado') {
                 document.getElementById('login-screen').classList.add('hidden');
                 carregarDadosIniciais();
-                setInterval(atualizarAudiencia, 15000);
+                setInterval(atualizarAudiencia, 15000); setInterval(checarStatusRadio, 30000);
             }
         }
 
@@ -348,7 +385,7 @@
                 sessionStorage.setItem('top_auth', 'liberado');
                 document.getElementById('login-screen').classList.add('hidden');
                 carregarDadosIniciais();
-                setInterval(atualizarAudiencia, 15000);
+                setInterval(atualizarAudiencia, 15000); setInterval(checarStatusRadio, 30000);
             } else {
                 aviso.textContent = "Senha incorreta!";
                 aviso.classList.add('visivel');
@@ -388,6 +425,9 @@
             atualizarAudiencia();
             carregarMuralAdmin();
             carregarEstatisticas();
+            checarStatusRadio();
+            carregarUltimasMusicas();
+            carregarRanking();
         }
 
         // Estatísticas do painel srvsh, copiadas para estatisticas.json
@@ -552,9 +592,163 @@
             } catch (e) { /* mantém o último número real na tela */ }
         }
 
+
+        function escaparHtmlAdmin(t) {
+            return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        // ===== ALERTA FORA DO AR =====
+        // Checa o Shoutcast a cada 30s (JSONP direto, sem proxy).
+        // Fora do ar = 2 checagens seguidas sem resposta, streamstatus 0
+        // ou sem música. Possível AutoDJ = backupstatus ligado ou a
+        // música é uma vinheta da playlist RESERVA (PC01-PC10/hora certa).
+        let alertaEstadoAnterior = null;
+        let alertaFalhasSeguidas = 0;
+        function ehVinhetaReserva(titulo) {
+            const t = String(titulo || '').toUpperCase();
+            return /^PC0[1-9]\b|^PC10\b|HORA CERTA|RESERVA - QUANDO SAIR DO AR/.test(t);
+        }
+        async function checarStatusRadio() {
+            const pill = document.getElementById('alerta-pill');
+            if (!pill) return;
+            let dados = null;
+            try { dados = await statsJsonpAdmin(); } catch (e) { dados = null; }
+            const agora = new Date();
+            document.getElementById('alerta-hora').textContent =
+                agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            let estado;
+            if (!dados || Number(dados.streamstatus) === 0 || !String(dados.songtitle || '').trim()) {
+                alertaFalhasSeguidas++;
+                estado = alertaFalhasSeguidas >= 2 ? 'fora' : (alertaEstadoAnterior || 'checando');
+                if (estado === 'fora') {
+                    pill.className = 'status-pill fora';
+                    pill.textContent = '🚨 FORA DO AR / SEM MÚSICA';
+                    document.getElementById('alerta-fonte').textContent = 'Sem sinal do streaming';
+                }
+            } else {
+                alertaFalhasSeguidas = 0;
+                const autodj = Number(dados.backupstatus) === 1 || ehVinhetaReserva(dados.songtitle);
+                estado = autodj ? 'autodj' : 'online';
+                pill.className = 'status-pill ' + estado;
+                pill.textContent = autodj ? '⚠️ POSSÍVEL AUTODJ RESERVA' : '✅ NO AR';
+                document.getElementById('alerta-ouvintes').textContent = dados.currentlisteners;
+                document.getElementById('alerta-musica').textContent = dados.songtitle;
+                document.getElementById('alerta-fonte').textContent = autodj ? 'AutoDJ reserva (provável)' : 'Estúdio / ao vivo';
+                const contador = document.getElementById('contador-ouvintes');
+                if (contador) contador.innerText = Number(dados.currentlisteners);
+            }
+            if (alertaEstadoAnterior && estado !== alertaEstadoAnterior && estado !== 'checando') {
+                const msgs = {
+                    fora: ['🚨 Rádio fora do ar!', 'O streaming caiu ou ficou sem música. Confira o estúdio/PC da rádio.'],
+                    autodj: ['⚠️ AutoDJ reserva no ar', 'A rádio parece estar no AutoDJ reserva. Confira se o estúdio caiu.'],
+                    online: ['✅ Rádio voltou ao ar', 'Streaming normal de novo: ' + (dados ? dados.songtitle : '')]
+                };
+                const m = msgs[estado];
+                if (m) notificarAdminLocal(m[0], m[1]);
+            }
+            if (estado !== 'checando') alertaEstadoAnterior = estado;
+        }
+        function notificarAdminLocal(titulo, corpo) {
+            try { if (navigator.vibrate) navigator.vibrate([300, 120, 300, 120, 500]); } catch (e) {}
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            const opcoes = { body: corpo, icon: '../icon-aviso.png', badge: '../badge-aviso.png',
+                tag: 'top-alerta-radio', renotify: true, requireInteraction: true,
+                silent: false, vibrate: [300, 120, 300, 120, 500], data: { url: './' } };
+            if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+                navigator.serviceWorker.ready.then(reg => reg.showNotification(titulo, opcoes))
+                    .catch(() => { try { new Notification(titulo, opcoes); } catch (e) {} });
+            } else {
+                try { new Notification(titulo, opcoes); } catch (e) {}
+            }
+        }
+        // Registra ESTE aparelho para alertas do admin: pede permissão,
+        // gera o token FCM (mesmo Firebase/VAPID do site) e manda pro
+        // servidor com tipo=admin. O vigia no servidor usa só esses
+        // tokens; nenhum segredo vai no código (VAPID é chave pública).
+        async function ativarAlertasAdmin() {
+            const nota = document.getElementById('alerta-nota');
+            const btn = document.getElementById('btn-alertas');
+            try {
+                if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                    nota.textContent = 'Este navegador não suporta notificação. No iPhone, instale o app do admin na Tela de Início e abra pelo ícone.';
+                    return;
+                }
+                const permissao = await Notification.requestPermission();
+                if (permissao !== 'granted') {
+                    nota.textContent = 'Permissão negada. Libere as notificações do Admin Top nas configurações do aparelho e toque de novo.';
+                    return;
+                }
+                btn.disabled = true; btn.textContent = '⏳ REGISTRANDO…';
+                const carregar = (src) => new Promise((res, rej) => {
+                    const sc = document.createElement('script');
+                    sc.src = src; sc.onload = res; sc.onerror = rej;
+                    document.head.appendChild(sc);
+                });
+                if (!window.firebase) {
+                    await carregar('https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js');
+                    await carregar('https://www.gstatic.com/firebasejs/10.8.0/firebase-messaging-compat.js');
+                }
+                if (!firebase.apps.length) firebase.initializeApp({
+                    apiKey: "AIzaSyAv6nXf5AwTgMh2R5cny0GqoABavJn4kVI",
+                    authDomain: "radiotopitatiba-1cd4d.firebaseapp.com",
+                    projectId: "radiotopitatiba-1cd4d",
+                    storageBucket: "radiotopitatiba-1cd4d.firebasestorage.app",
+                    messagingSenderId: "120739759000",
+                    appId: "1:120739759000:web:8f210171327411972b61ed"
+                });
+                const registro = await navigator.serviceWorker.register('../firebase-messaging-sw.js', {
+                    scope: '../firebase-cloud-messaging-push-scope', updateViaCache: 'none'
+                });
+                const token = await firebase.messaging().getToken({
+                    vapidKey: 'BIJ1IboSyNpFWRFE5gfOfyzxygQa9eNuJuLO6_wippAC1R3WrDowZN-i2kgSGAKRhbTCt_FNFffCXHl1j1rpcT0',
+                    serviceWorkerRegistration: registro
+                });
+                if (!token) throw new Error('sem token');
+                fetch(urlGoogle, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'registrar_token_admin', tipo: 'admin', token: token, ua: navigator.userAgent }) }).catch(() => {});
+                // Compatibilidade com o servidor atual: também registra
+                // como token de push comum, pra este aparelho receber os
+                // avisos do painel enquanto o vigia novo não entra.
+                fetch(urlGoogle, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'registrar_token_push', token: token, ua: navigator.userAgent }) }).catch(() => {});
+                btn.textContent = '✅ ALERTAS ATIVADOS NESTE APARELHO';
+                nota.textContent = 'Alertas ativados neste aparelho. Com o app aberto, o aviso chega na hora; com o app fechado, chega pelo vigia no servidor (push).';
+                notificarAdminLocal('🔔 Alertas da Top ativados', 'Você será avisado se a rádio cair ou entrar no AutoDJ.');
+            } catch (e) {
+                btn.disabled = false; btn.textContent = '🔔 ATIVAR ALERTAS NESTE APARELHO';
+                nota.textContent = 'Não consegui ativar agora. Confira a permissão de notificação e tente de novo.';
+            }
+        }
+        function carregarUltimasMusicas() {
+            const lista = document.getElementById('ultimas-musicas');
+            if (!lista) return;
+            const mostrar = (itens) => {
+                lista.innerHTML = itens.slice(0, 8).map(i => {
+                    const hora = i.playedat ? new Date(i.playedat * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+                    return '<li>' + (hora ? '<b>' + hora + '</b> ' : '') + escaparHtmlAdmin(i.title || '') + '</li>';
+                }).join('') || '<li>Sem histórico agora.</li>';
+            };
+            fetchComTimeoutAdmin('https://corsproxy.link/?url=' + encodeURIComponent('https://server27.srvsh.com.br:6674/played?sid=1&type=json&t=' + Date.now()), 10000)
+                .then(r => { if (!r.ok) throw new Error('played'); return r.json(); })
+                .then(mostrar)
+                .catch(() => { lista.innerHTML = '<li>Não consegui carregar agora. Toque em ATUALIZAR.</li>'; });
+        }
+        function carregarRanking() {
+            const lista = document.getElementById('ranking-lista');
+            if (!lista) return;
+            fetch(urlGoogle + '?action=getRanking&_=' + Date.now())
+                .then(r => r.json())
+                .then(data => {
+                    lista.innerHTML = (data || []).slice(0, 5).map(m =>
+                        '<li>' + escaparHtmlAdmin(m.musica || m.nome || '') + '</li>').join('') || '<li>Sem ranking agora.</li>';
+                })
+                .catch(() => { lista.innerHTML = '<li>Não consegui carregar agora. Toque em ATUALIZAR.</li>'; });
+        }
+
         function enviarPush() {
             let msg = document.getElementById('admin-push').value.trim();
             if(!msg) return alert("Digite uma mensagem!");
+            if(!confirm("Mandar este aviso como notificação para TODOS os ouvintes que autorizaram?\n\n\"" + msg + "\"")) return;
             // Um comando só, um alerta só. O aviso também vira o letreiro
             // do Plantão Top, como já era.
             enviarUpdate({ action: "enviar_push", mensagem: msg }, true);
@@ -606,7 +800,7 @@
         function carregarMuralAdmin() {
             fetch(urlGoogle + "?action=getMural").then(r => r.json()).then(data => {
                 const lista = document.getElementById('admin-mural-lista');
-                lista.innerHTML = data.slice(0, 10).reverse().map(m => `<div class="mural-item"><b>${m.nome}</b><p>${m.mensagem}</p></div>`).join('');
+                lista.innerHTML = data.slice(0, 10).reverse().map(m => `<div class="mural-item"><b>${escaparHtmlAdmin(m.nome)}</b><p>${escaparHtmlAdmin(m.mensagem)}</p></div>`).join('');
             });
         }
 

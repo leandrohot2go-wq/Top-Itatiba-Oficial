@@ -1,0 +1,57 @@
+ALERTA FORA DO AR — como funciona e o que falta ligar
+=====================================================
+
+JÁ FUNCIONANDO NO ADMIN (publicado)
+- Card "Status da Rádio" no topo do painel: NO AR / POSSÍVEL
+  AUTODJ RESERVA / FORA DO AR, ouvintes reais, música atual e
+  hora da última checagem. Checa o Shoutcast a cada 30 segundos.
+- Com o app do admin aberto: notificação + vibração quando cai
+  (2 checagens seguidas confirmando), quando entra no AutoDJ
+  reserva (backupstatus ou vinheta PC01-PC10/hora certa tocando)
+  e quando volta.
+- Botão "Ativar alertas neste aparelho": pede permissão, gera o
+  token FCM do celular e manda pro servidor com tipo=admin
+  (action registrar_token_admin) e também como token comum.
+
+FALTA LIGAR NO SERVIDOR (Apps Script, 1 vez, ~5 min)
+É o que faz o aviso chegar com o app FECHADO, sem gastar
+crédito do Chico: o vigia roda no Google, a cada 5 minutos.
+
+1. Abrir o projeto Apps Script "proj 2 top itatiba"
+   (id 1QXZ3gHDYg2MzkImHWPrZK6AsMwJqnrmnYWUzoDxleAT0VY_P3MHUFKHD).
+2. Criar arquivo novo "Vigia.gs" e colar o conteúdo de
+   vigia-apps-script.gs.txt (nesta mesma pasta do site).
+3. No doPost existente, adicionar o gancho:
+     if (dados.action === 'registrar_token_admin') {
+       vigiaRegistrarTokenAdmin_(dados);
+       return responderJson_({ ok: true }); // ou o retorno padrão
+     }
+   (ajustar o nome da função de resposta ao que já existe)
+4. Conferir a chamada enviarPush_ dentro de vigiaAvisarAdmin_:
+   ela precisa mandar SÓ pros tokens da aba TokensAdmin, com
+   título/corpo/url. Se o Push.gs tiver outra assinatura,
+   ajustar só essa chamada — nunca mandar o alerta de queda
+   pra todos os ouvintes.
+5. Criar UM gatilho de tempo: função vigiarRadio, a cada
+   5 minutos. Conferir que não existe outro gatilho igual
+   (duplicado = aviso repetido).
+6. Reimplantar as implantações existentes mantendo as URLs
+   (youtube/onubus), como nas atualizações anteriores.
+7. Teste: abrir o admin no celular, tocar em "Ativar alertas
+   neste aparelho", aceitar a notificação. Depois, num momento
+   combinado, pausar o streaming por ~10 min e confirmar que
+   chega "Rádio fora do ar" e, ao voltar, "Rádio voltou".
+
+O QUE O LEANDRO FAZ
+- Abrir o admin (fechar e reabrir o app pra pegar a versão
+  nova), tocar em "Ativar alertas neste aparelho" e aceitar.
+  No iPhone, só funciona com o app instalado na Tela de Início.
+
+OBSERVAÇÕES
+- Detecção de AutoDJ é "possível/provável": backupstatus do
+  Shoutcast ou vinheta da playlist RESERVA tocando. Música do
+  AutoDJ com nome comum não é distinguível do estúdio pelo
+  status — por isso o rótulo honesto no painel.
+- Nenhum segredo no código público: VAPID é chave pública;
+  tokens ficam na planilha (aba TokensAdmin, criada pelo
+  servidor no primeiro registro).

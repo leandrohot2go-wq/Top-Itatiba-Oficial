@@ -1,0 +1,119 @@
+// ============================================================
+// VIGIA FORA DO AR — Rádio Top Itatiba (Apps Script)
+// Colar como arquivo novo "Vigia.gs" no projeto proj 2 top itatiba,
+// ligar os 2 ganchos indicados no LEIA-ME-alerta.txt e criar UM
+// gatilho de tempo: vigiarRadio a cada 5 minutos.
+// Sem segredo aqui: usa a mesma planilha e o mesmo envio FCM
+// (enviarPush_) que o Push.gs já usa.
+// ============================================================
+
+var VIGIA_STATS_URL = 'https://server27.srvsh.com.br:6674/stats?sid=1&json=1';
+var VIGIA_PLANILHA_ID = '1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA';
+var VIGIA_ABA_TOKENS_ADMIN = 'TokensAdmin';
+
+function vigiaEhVinhetaReserva_(titulo) {
+  var t = String(titulo || '').toUpperCase();
+  return /^PC0[1-9]\b/.test(t) || /^PC10\b/.test(t) ||
+    t.indexOf('HORA CERTA') >= 0 || t.indexOf('RESERVA - QUANDO SAIR DO AR') >= 0;
+}
+
+// Estado: 'online' | 'autodj' | 'fora'
+function vigiaConsultarEstado_() {
+  try {
+    var resp = UrlFetchApp.fetch(VIGIA_STATS_URL, { muteHttpExceptions: true });
+    if (resp.getResponseCode() !== 200) return { estado: 'fora', detalhe: 'HTTP ' + resp.getResponseCode() };
+    var d = JSON.parse(resp.getContentText());
+    var musica = String(d.songtitle || '').trim();
+    if (Number(d.streamstatus) === 0 || !musica) {
+      return { estado: 'fora', detalhe: 'streamstatus 0 ou sem música', ouvintes: d.currentlisteners };
+    }
+    var autodj = Number(d.backupstatus) === 1 || vigiaEhVinhetaReserva_(musica);
+    return {
+      estado: autodj ? 'autodj' : 'online',
+      musica: musica,
+      ouvintes: d.currentlisteners
+    };
+  } catch (e) {
+    return { estado: 'fora', detalhe: String(e) };
+  }
+}
+
+function vigiaTokensAdmin_() {
+  var ss = SpreadsheetApp.openById(VIGIA_PLANILHA_ID);
+  var aba = ss.getSheetByName(VIGIA_ABA_TOKENS_ADMIN);
+  if (!aba || aba.getLastRow() < 2) return [];
+  return aba.getRange(2, 1, aba.getLastRow() - 1, 1).getValues()
+    .map(function (l) { return String(l[0] || '').trim(); })
+    .filter(function (t) { return t.length > 20; });
+}
+
+// Gancho do doPost: action=registrar_token_admin
+function vigiaRegistrarTokenAdmin_(dados) {
+  var token = String((dados && dados.token) || '').trim();
+  if (token.length < 20) return;
+  var ss = SpreadsheetApp.openById(VIGIA_PLANILHA_ID);
+  var aba = ss.getSheetByName(VIGIA_ABA_TOKENS_ADMIN);
+  if (!aba) {
+    aba = ss.insertSheet(VIGIA_ABA_TOKENS_ADMIN);
+    aba.appendRow(['token', 'criadoEm', 'ua']);
+  }
+  var existentes = vigiaTokensAdmin_();
+  if (existentes.indexOf(token) >= 0) return;
+  aba.appendRow([token, new Date(), String((dados && dados.ua) || '').slice(0, 200)]);
+}
+
+function vigiaAvisarAdmin_(titulo, corpo) {
+  var tokens = vigiaTokensAdmin_();
+  if (!tokens.length) return;
+  // Reusa o envio FCM que já existe no Push.gs. Se a assinatura
+  // dele for outra, ajustar SÓ esta chamada (ver LEIA-ME-alerta).
+  if (typeof enviarPush_ === 'function') {
+    enviarPush_(tokens, titulo, corpo, 'https://www.radiotopitatiba.com.br/admin/');
+  }
+}
+
+// Gatilho de tempo: a cada 5 minutos. Avisa só na MUDANÇA de
+// estado (caiu / entrou no AutoDJ / voltou), com 2 checagens
+// seguidas confirmando a queda pra não alertar por soluço.
+function vigiarRadio() {
+  var props = PropertiesService.getScriptProperties();
+  var atual = vigiaConsultarEstado_();
+  var anterior = props.getProperty('vigia_estado') || 'online';
+  var falhas = Number(props.getProperty('vigia_falhas') || 0);
+
+  if (atual.estado === 'fora') {
+    falhas++;
+    props.setProperty('vigia_falhas', String(falhas));
+    if (falhas < 2) return; // confirma na próxima checagem
+  } else {
+    props.setProperty('vigia_falhas', '0');
+  }
+
+  if (atual.estado === anterior) return;
+  props.setProperty('vigia_estado', atual.estado);
+  props.setProperty('vigia_desde', new Date().toISOString());
+
+  if (atual.estado === 'fora') {
+    vigiaAvisarAdmin_('🚨 Rádio fora do ar!',
+      'O streaming caiu ou ficou sem música. Confira o estúdio/PC da rádio.');
+  } else if (atual.estado === 'autodj') {
+    vigiaAvisarAdmin_('⚠️ AutoDJ reserva no ar',
+      'A rádio parece estar no AutoDJ reserva (' + (atual.musica || '') + '). Confira se o estúdio caiu.');
+  } else if (atual.estado === 'online' && anterior !== 'online') {
+    vigiaAvisarAdmin_('✅ Rádio voltou ao ar',
+      'Streaming normal de novo. Tocando: ' + (atual.musica || ''));
+  }
+}
+
+// Gancho do doGet: action=getStatusRadio (pro admin, se quiser)
+function vigiaStatusJson_() {
+  var atual = vigiaConsultarEstado_();
+  var props = PropertiesService.getScriptProperties();
+  return {
+    estado: atual.estado,
+    musica: atual.musica || '',
+    ouvintes: atual.ouvintes,
+    desde: props.getProperty('vigia_desde') || '',
+    checadoEm: new Date().toISOString()
+  };
+}
