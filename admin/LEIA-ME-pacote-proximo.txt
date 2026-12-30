@@ -1,0 +1,54 @@
+PACOTE PRÓXIMO DO ADMIN — mural, pedidos, batalha, resumo
+==========================================================
+
+JÁ FUNCIONANDO NO ADMIN (publicado, SW top-admin-v8)
+- 🌙 Resumo do Dia: status/ouvintes/música ao vivo, ouvintes
+  do mês (srvsh), Top 1 das mais pedidas, Batalha atual,
+  pedidos aguardando e total de recados. Só fontes reais.
+- 🎵 Pedidos Musicais: quadro manual (nome/música/✅ tocou)
+  salvo no aparelho (localStorage) + atalho pro painel srvsh
+  (Ouvintes → Pedidos Musicais). Pedido do player srvsh e do
+  WhatsApp NÃO tem leitura automática — por isso o quadro.
+- 🗳️ Batalha Top: mostra opções e placar reais (getEnquete)
+  e formulário pra trocar as 2 opções (com zerar votos).
+- 💬 Mural: últimos 20 recados com botões Aprovar/Fixar/
+  Apagar. Aprovar marca ✓ no aparelho na hora; Fixar/Apagar
+  e trocar a Batalha dependem do servidor (abaixo) e o
+  painel CONFERE relendo getMural/getEnquete — se não
+  confirmar, avisa e não finge sucesso.
+
+FALTA LIGAR NO SERVIDOR (Apps Script, 1 vez, ~5 min)
+É o que faz Apagar/Fixar recado e trocar a Batalha valerem
+de verdade, com senha (ação destrutiva nunca aberta):
+
+1. Abrir o projeto "proj 2 top itatiba"
+   (id 1QXZ3gHDYg2MzkImHWPrZK6AsMwJqnrmnYWUzoDxleAT0VY_P3MHUFKHD).
+2. Criar arquivo novo "Moderacao.gs" e colar o conteúdo de
+   moderacao-apps-script.gs.txt (nesta mesma pasta).
+3. Em Configurações do projeto → Propriedades do script,
+   criar ADMIN_TOKEN com uma senha forte. É essa senha que
+   o Leandro digita no painel quando ele pedir "senha de
+   moderação" (fica só na sessão do aparelho dele).
+   Sem ADMIN_TOKEN, o servidor recusa tudo.
+4. No doPost existente, após o JSON.parse, adicionar:
+     if (data.action === 'mural_admin') {
+       return renderJson(moderacaoMural_(data));
+     }
+     if (data.action === 'batalha_admin') {
+       return renderJson(moderacaoBatalha_(data));
+     }
+   (ajustar renderJson ao nome da função de resposta atual)
+5. Reimplantar as implantações existentes mantendo as URLs
+   (youtube/onubus), como nas atualizações anteriores.
+6. Teste: no admin, apagar um recado de teste e trocar a
+   Batalha; o painel confirma sozinho relendo o servidor.
+
+SEGURANÇA
+- A senha do painel (tela de login) continua só visual; quem
+  protege apagar/trocar é o ADMIN_TOKEN no servidor, que
+  nunca vai no código público do site.
+- Estruturas conferidas na planilha em 2026-12-30:
+  Mural A=Data/Hora B=Nome C=Mensagem (D=Status é criado);
+  BATALHA TOP A1/B1 opções, A2/B2 votos.
+- Não mexer em Config I2 (letreiro) nem nos gatilhos do
+  vigia (vigiarRadio 5 min) ao instalar este pacote.

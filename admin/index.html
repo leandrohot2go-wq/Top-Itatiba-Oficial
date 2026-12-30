@@ -66,6 +66,20 @@
         .alerta-item b { font-size:17px; overflow-wrap:break-word; }
         .lista-simples { margin:0; padding-left:20px; line-height:1.7; font-size:14px; }
         .card-ranking { border-top: 4px solid var(--dourado); }
+        .card-resumo { border-top: 4px solid var(--verde); grid-column: 1 / -1; }
+        .card-pedidos { border-top: 4px solid var(--verde); }
+        .card-batalha { border-top: 4px solid var(--magenta); }
+        .acoes-linha { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+        .acoes-linha button { width:auto; flex:1; min-width:96px; padding:10px 8px; font-size:12px; }
+        .btn-mini { background:transparent; border:1px solid var(--azul); color:var(--azul); }
+        .btn-mini-vermelho { background:transparent; border:1px solid #ff3355; color:#ff5c7a; }
+        .btn-mini-verde { background:transparent; border:1px solid var(--verde); color:var(--verde); }
+        .pedido-item { background:rgba(0,0,0,.3); padding:12px; border-radius:10px; margin-bottom:10px; border-left:3px solid var(--verde); }
+        .pedido-item.atendido { opacity:.55; border-left-color:#666; }
+        .pedido-item.atendido b { text-decoration:line-through; }
+        .vs-linha { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:center; text-align:center; margin:14px 0; }
+        .vs-linha b { font-size:18px; overflow-wrap:break-word; }
+        .vs-linha span { color:var(--magenta); font-weight:bold; }
         .estat-fonte { font-size: 12px; color: #aaa; margin: -6px 0 16px; }
         .estat-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
         .estat-numero { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 14px 10px; text-align: center; }
@@ -183,6 +197,9 @@
             <a href="javascript:void(0)" onclick="scrollPara('secao-clipes')">VÍDEO CLIPES</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-noticias')">PLANTÃO TOP</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-prog')">PROGRAMAÇÃO</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-resumo')">🌙 RESUMO</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-pedidos')">🎵 PEDIDOS</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-batalha')">🗳️ BATALHA</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-mural')">MURAL</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-planilha')">PLANILHA</a>
         </nav>
@@ -210,6 +227,24 @@
                 </div>
                 <button class="btn-tv" id="btn-alertas" onclick="ativarAlertasAdmin()">🔔 ATIVAR ALERTAS NESTE APARELHO</button>
                 <p class="estat-nota" id="alerta-nota">Este painel checa o streaming a cada 30 segundos. Com o app do admin aberto, você recebe notificação e vibração se a rádio cair, ficar sem música ou entrar no AutoDJ reserva, e também quando voltar. Ative os alertas neste aparelho pra registrar seu celular para o aviso push com o app fechado (vigia no servidor).</p>
+            </div>
+
+            <!-- RESUMO DO DIA (fontes reais já ligadas) -->
+            <div id="secao-resumo" class="card-admin card-resumo">
+                <h3>🌙 Resumo do Dia</h3>
+                <p class="estat-fonte" id="resumo-data">Carregando…</p>
+                <div class="alerta-grid">
+                    <div class="alerta-item"><span>Status agora</span><b id="resumo-status">--</b></div>
+                    <div class="alerta-item"><span>Ouvintes reais agora</span><b id="resumo-ouvintes">--</b></div>
+                    <div class="alerta-item"><span>Tocando agora</span><b id="resumo-musica">--</b></div>
+                    <div class="alerta-item"><span>Ouvintes no mês (srvsh)</span><b id="resumo-mes">--</b></div>
+                    <div class="alerta-item"><span>Mais pedida (Top 5)</span><b id="resumo-top1">--</b></div>
+                    <div class="alerta-item"><span>Batalha Top agora</span><b id="resumo-batalha">--</b></div>
+                    <div class="alerta-item"><span>Pedidos aguardando aqui</span><b id="resumo-pedidos">0</b></div>
+                    <div class="alerta-item"><span>Recados no mural</span><b id="resumo-mural">--</b></div>
+                </div>
+                <p class="estat-nota">Resumo montado só com fontes reais já ligadas neste painel: streaming ao vivo, estatísticas do mês do srvsh, Top 5 da planilha, Batalha Top, mural e o quadro de pedidos deste aparelho. Sem número inventado.</p>
+                <button style="background:transparent;border:1px solid var(--verde);color:var(--verde);margin-top:12px;" onclick="atualizarResumo()">ATUALIZAR RESUMO</button>
             </div>
 
             <!-- AUDIÊNCIA EM TEMPO REAL -->
@@ -261,6 +296,28 @@
                 <h3>🏆 Top 5 — Mais Pedidas</h3>
                 <ol class="lista-simples" id="ranking-lista"><li>Carregando…</li></ol>
                 <button style="background:transparent;border:1px solid var(--dourado);color:var(--dourado);margin-top:15px;" onclick="carregarRanking()">ATUALIZAR</button>
+            </div>
+
+            <div id="secao-pedidos" class="card-admin card-pedidos">
+                <h3>🎵 Pedidos Musicais</h3>
+                <p class="instrucoes-live" style="padding-left:0;">Os pedidos do player chegam no painel srvsh (<b>Ouvintes → Pedidos Musicais</b>) e os do site chegam no seu WhatsApp — esses dois não têm leitura automática aqui. Use o quadro abaixo pra anotar rápido quem pediu e marcar quando tocar. Fica salvo <b>neste aparelho</b>.</p>
+                <a class="btn-planilha" href="https://srvsh.com.br/novo/dashboard" target="_blank" rel="noopener">🎛️ Abrir painel srvsh (pedidos do player)</a>
+                <div class="input-group"><label for="pedido-nome-admin">Nome de quem pediu</label><input type="text" id="pedido-nome-admin" placeholder="Ex.: Maria do San Francisco"></div>
+                <div class="input-group"><label for="pedido-musica-admin">Música / cantor</label><input type="text" id="pedido-musica-admin" placeholder="Ex.: Gusttavo Lima — Ficha Limpa"></div>
+                <button class="btn-verde" onclick="adicionarPedido()">➕ ANOTAR PEDIDO</button>
+                <div id="pedidos-lista" style="margin-top:16px;"></div>
+                <button class="btn-off" style="margin-top:10px;" onclick="limparPedidosAtendidos()">LIMPAR ATENDIDOS</button>
+            </div>
+
+            <div id="secao-batalha" class="card-admin card-batalha">
+                <h3>🗳️ Batalha Top — trocar as músicas</h3>
+                <div class="vs-linha"><b id="batalha-atual-1">--</b><span>VS</span><b id="batalha-atual-2">--</b></div>
+                <p class="estat-fonte" id="batalha-placar">Carregando placar…</p>
+                <div class="input-group"><label for="batalha-op1">Nova opção 1</label><input type="text" id="batalha-op1" placeholder="Ex.: Ana Castela"></div>
+                <div class="input-group"><label for="batalha-op2">Nova opção 2</label><input type="text" id="batalha-op2" placeholder="Ex.: Luan Santana"></div>
+                <label style="text-transform:none;font-size:14px;color:#ddd;"><input type="checkbox" id="batalha-zerar" checked style="width:auto;"> Zerar os votos ao trocar</label>
+                <button class="btn-tv" style="margin-top:12px;" onclick="salvarBatalha()">🗳️ TROCAR BATALHA NO SITE</button>
+                <p class="estat-nota" id="batalha-status">Trocar exige a senha de moderação do servidor (pedida uma vez por sessão). Se o pacote do servidor ainda não estiver ligado, o painel avisa que não confirmou.</p>
             </div>
 
             <!-- DISPARADOR DE AVISOS PUSH -->
@@ -324,8 +381,10 @@
             </div>
 
             <div id="secao-mural" class="card-admin card-mural">
-                <h3>Mural de Recados</h3>
-                <div id="admin-mural-lista" style="max-height: 250px; overflow-y: auto;"></div>
+                <h3>💬 Mural de Recados — moderação</h3>
+                <p class="instrucoes-live" style="padding-left:0;">Recado entra direto, sem aprovação prévia. Aqui você <b>aprova</b> (marca ✓), <b>fixa no topo</b> ou <b>apaga</b>. Apagar/fixar pede a senha de moderação do servidor, uma vez por sessão.</p>
+                <div id="admin-mural-lista" style="max-height: 420px; overflow-y: auto;"></div>
+                <p class="estat-nota" id="mural-status"></p>
                 <button style="background: transparent; border: 1px solid var(--azul); color: var(--azul); margin-top: 15px;" onclick="carregarMuralAdmin()">ATUALIZAR LISTA</button>
             </div>
             <div id="secao-planilha" class="card-admin card-planilha">
@@ -428,6 +487,9 @@
             checarStatusRadio();
             carregarUltimasMusicas();
             carregarRanking();
+            carregarBatalha();
+            desenharPedidos();
+            atualizarResumo();
         }
 
         // Estatísticas do painel srvsh, copiadas para estatisticas.json
@@ -480,6 +542,7 @@
             }
             barrasHorizontais(document.getElementById('estat-players'), d.players || []);
             barrasHorizontais(document.getElementById('estat-cidades'), d.cidades || []);
+            resumoDados.mes = d.ouvintesMes; atualizarResumo();
             document.getElementById('estat-nota').textContent =
                 'Números do painel srvsh, atualizados manualmente (1x por mês). ' +
                 'O contador "Ouvintes Online" acima é o número real de agora.';
@@ -636,6 +699,7 @@
                 document.getElementById('alerta-fonte').textContent = autodj ? 'AutoDJ reserva (provável)' : 'Estúdio / ao vivo';
                 const contador = document.getElementById('contador-ouvintes');
                 if (contador) contador.innerText = Number(dados.currentlisteners);
+                resumoDados.status = autodj ? '⚠️ AutoDJ reserva' : '✅ No ar'; resumoDados.ouvintes = dados.currentlisteners; resumoDados.musica = dados.songtitle; atualizarResumo();
             }
             if (alertaEstadoAnterior && estado !== alertaEstadoAnterior && estado !== 'checando') {
                 const msgs = {
@@ -739,6 +803,7 @@
             fetch(urlGoogle + '?action=getRanking&_=' + Date.now())
                 .then(r => r.json())
                 .then(data => {
+                    resumoDados.top1 = (data && data[0]) ? (data[0].musica || data[0].nome || '') : ''; atualizarResumo();
                     lista.innerHTML = (data || []).slice(0, 5).map(m =>
                         '<li>' + escaparHtmlAdmin(m.musica || m.nome || '') + '</li>').join('') || '<li>Sem ranking agora.</li>';
                 })
@@ -797,11 +862,149 @@
             enviarUpdate({ action: "update_programacao", programacao: JSON.stringify(novaProg) });
         }
 
+        // ===== RESUMO / PEDIDOS / BATALHA / MURAL (moderação) =====
+        const resumoDados = {};
+        function atualizarResumo() {
+            const el = (id) => document.getElementById(id);
+            if (!el('resumo-data')) return;
+            el('resumo-data').textContent = 'Hoje, ' + new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+            if (resumoDados.status) el('resumo-status').textContent = resumoDados.status;
+            if (resumoDados.ouvintes !== undefined) el('resumo-ouvintes').textContent = resumoDados.ouvintes;
+            if (resumoDados.musica) el('resumo-musica').textContent = resumoDados.musica;
+            if (resumoDados.mes !== undefined) el('resumo-mes').textContent = resumoDados.mes;
+            if (resumoDados.top1) el('resumo-top1').textContent = resumoDados.top1;
+            if (resumoDados.batalha) el('resumo-batalha').textContent = resumoDados.batalha;
+            if (resumoDados.mural !== undefined) el('resumo-mural').textContent = resumoDados.mural;
+            el('resumo-pedidos').textContent = lerPedidos().filter(x => !x.atendido).length;
+        }
+        // Pedidos: quadro manual salvo NESTE aparelho (localStorage).
+        // Pedido do player srvsh/WhatsApp não tem leitura automática.
+        function lerPedidos() {
+            try { return JSON.parse(localStorage.getItem('top_pedidos_v1') || '[]'); } catch (e) { return []; }
+        }
+        function gravarPedidos(lista) { localStorage.setItem('top_pedidos_v1', JSON.stringify(lista)); desenharPedidos(); atualizarResumo(); }
+        function adicionarPedido() {
+            const nome = document.getElementById('pedido-nome-admin').value.trim();
+            const musica = document.getElementById('pedido-musica-admin').value.trim();
+            if (!musica) return alert('Digite a música pedida.');
+            const lista = lerPedidos();
+            lista.unshift({ nome: nome || 'Ouvinte', musica: musica, atendido: false, quando: Date.now() });
+            document.getElementById('pedido-nome-admin').value = '';
+            document.getElementById('pedido-musica-admin').value = '';
+            gravarPedidos(lista);
+        }
+        function desenharPedidos() {
+            const caixa = document.getElementById('pedidos-lista');
+            if (!caixa) return;
+            const lista = lerPedidos();
+            if (!lista.length) { caixa.innerHTML = '<p class="estat-nota">Nenhum pedido anotado ainda.</p>'; return; }
+            caixa.innerHTML = lista.map((x, i) => {
+                const hora = new Date(x.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                return '<div class="pedido-item' + (x.atendido ? ' atendido' : '') + '"><b>' + escaparHtmlAdmin(x.musica) + '</b>' +
+                    '<div style="font-size:13px;color:#bbb;">' + escaparHtmlAdmin(x.nome) + ' · ' + hora + (x.atendido ? ' · ✅ tocou' : '') + '</div>' +
+                    '<div class="acoes-linha">' +
+                    '<button class="btn-mini-verde" onclick="alternarPedido(' + i + ')">' + (x.atendido ? '↩ VOLTAR' : '✅ TOCOU') + '</button>' +
+                    '<button class="btn-mini-vermelho" onclick="removerPedido(' + i + ')">🗑 REMOVER</button></div></div>';
+            }).join('');
+        }
+        function alternarPedido(i) { const l = lerPedidos(); if (l[i]) l[i].atendido = !l[i].atendido; gravarPedidos(l); }
+        function removerPedido(i) { const l = lerPedidos(); l.splice(i, 1); gravarPedidos(l); }
+        function limparPedidosAtendidos() { gravarPedidos(lerPedidos().filter(x => !x.atendido)); }
+        // Senha de moderação do servidor: fica só na sessão deste
+        // aparelho, nunca no código. O servidor confere com a
+        // propriedade ADMIN_TOKEN dele; sem ela, nada é apagado.
+        function tokenModeracao() {
+            let t = sessionStorage.getItem('top_admin_token') || '';
+            if (!t) {
+                t = prompt('Senha de moderação do servidor (a mesma configurada no Apps Script):') || '';
+                if (t) sessionStorage.setItem('top_admin_token', t);
+            }
+            return t;
+        }
+        function carregarBatalha() {
+            fetch(urlGoogle + '?action=getEnquete&_=' + Date.now()).then(r => r.json()).then(d => {
+                document.getElementById('batalha-atual-1').textContent = d.op1 || '--';
+                document.getElementById('batalha-atual-2').textContent = d.op2 || '--';
+                document.getElementById('batalha-placar').textContent = 'Placar agora: ' + (d.op1 || '') + ' ' + (d.porc1 ?? '--') + '% × ' + (d.porc2 ?? '--') + '% ' + (d.op2 || '');
+                resumoDados.batalha = (d.op1 || '') + ' × ' + (d.op2 || ''); atualizarResumo();
+            }).catch(() => { document.getElementById('batalha-placar').textContent = 'Não consegui carregar a batalha agora.'; });
+        }
+        function salvarBatalha() {
+            const op1 = document.getElementById('batalha-op1').value.trim();
+            const op2 = document.getElementById('batalha-op2').value.trim();
+            const status = document.getElementById('batalha-status');
+            if (!op1 || !op2) return alert('Digite as duas opções da nova batalha.');
+            if (!confirm('Trocar a Batalha Top para:\n\n' + op1 + ' × ' + op2 + (document.getElementById('batalha-zerar').checked ? '\n\nOs votos serão zerados.' : ''))) return;
+            const token = tokenModeracao();
+            if (!token) { status.textContent = '⚠️ Sem a senha de moderação, nada foi enviado.'; return; }
+            status.textContent = '⏳ Enviando e conferindo no servidor…';
+            enviarUpdate({ action: 'batalha_admin', op1: op1, op2: op2, zerar: document.getElementById('batalha-zerar').checked, token: token }, true);
+            setTimeout(() => {
+                fetch(urlGoogle + '?action=getEnquete&_=' + Date.now()).then(r => r.json()).then(d => {
+                    if (d.op1 === op1 && d.op2 === op2) {
+                        status.textContent = '✅ Batalha trocada no site: ' + op1 + ' × ' + op2 + '.';
+                        document.getElementById('batalha-op1').value = ''; document.getElementById('batalha-op2').value = '';
+                    } else {
+                        status.textContent = '⚠️ O servidor não confirmou a troca (pacote de moderação ainda não ligado ou senha errada). Nada foi alterado.';
+                        sessionStorage.removeItem('top_admin_token');
+                    }
+                    carregarBatalha();
+                }).catch(() => { status.textContent = '⚠️ Não consegui confirmar. Confira a batalha no site.'; });
+            }, 4000);
+        }
+        let muralAdminDados = [];
         function carregarMuralAdmin() {
-            fetch(urlGoogle + "?action=getMural").then(r => r.json()).then(data => {
+            fetch(urlGoogle + "?action=getMural&_=" + Date.now()).then(r => r.json()).then(data => {
+                muralAdminDados = (data || []).slice(-20).reverse();
+                resumoDados.mural = (data || []).length; atualizarResumo();
+                const aprovados = JSON.parse(localStorage.getItem('top_mural_aprovados') || '[]');
                 const lista = document.getElementById('admin-mural-lista');
-                lista.innerHTML = data.slice(0, 10).reverse().map(m => `<div class="mural-item"><b>${escaparHtmlAdmin(m.nome)}</b><p>${escaparHtmlAdmin(m.mensagem)}</p></div>`).join('');
+                lista.innerHTML = muralAdminDados.map((m, i) => {
+                    const chave = (m.nome || '') + '|' + (m.mensagem || '');
+                    const ok = aprovados.includes(chave) ? ' ✅' : '';
+                    return '<div class="mural-item"><b>' + escaparHtmlAdmin(m.nome) + ok + '</b><p>' + escaparHtmlAdmin(m.mensagem) + '</p>' +
+                        '<div class="acoes-linha">' +
+                        '<button class="btn-mini-verde" onclick="aprovarRecado(' + i + ')">✅ APROVAR</button>' +
+                        '<button class="btn-mini" onclick="moderarRecado(' + i + ',\'fixar\')">📌 FIXAR</button>' +
+                        '<button class="btn-mini-vermelho" onclick="moderarRecado(' + i + ',\'apagar\')">🗑 APAGAR</button></div></div>';
+                }).join('') || '<p class="estat-nota">Sem recados.</p>';
+            }).catch(() => {
+                document.getElementById('admin-mural-lista').innerHTML = '<p class="estat-nota">Não consegui carregar o mural agora.</p>';
             });
+        }
+        function aprovarRecado(i) {
+            const m = muralAdminDados[i]; if (!m) return;
+            const chave = (m.nome || '') + '|' + (m.mensagem || '');
+            const aprovados = JSON.parse(localStorage.getItem('top_mural_aprovados') || '[]');
+            if (!aprovados.includes(chave)) aprovados.push(chave);
+            localStorage.setItem('top_mural_aprovados', JSON.stringify(aprovados.slice(-200)));
+            const token = sessionStorage.getItem('top_admin_token') || '';
+            if (token) enviarUpdate({ action: 'mural_admin', acao: 'aprovar', nome: m.nome, mensagem: m.mensagem, token: token }, true);
+            document.getElementById('mural-status').textContent = '✅ Recado de ' + (m.nome || 'ouvinte') + ' aprovado (marcado neste aparelho' + (token ? ' e enviado ao servidor' : '') + ').';
+            carregarMuralAdmin();
+        }
+        function moderarRecado(i, acao) {
+            const m = muralAdminDados[i]; if (!m) return;
+            const status = document.getElementById('mural-status');
+            if (acao === 'apagar' && !confirm('Apagar este recado de verdade?\n\n' + (m.nome || '') + ': ' + (m.mensagem || ''))) return;
+            const token = tokenModeracao();
+            if (!token) { status.textContent = '⚠️ Sem a senha de moderação, nada foi enviado.'; return; }
+            status.textContent = '⏳ Enviando e conferindo no servidor…';
+            enviarUpdate({ action: 'mural_admin', acao: acao, nome: m.nome, mensagem: m.mensagem, token: token }, true);
+            setTimeout(() => {
+                fetch(urlGoogle + '?action=getMural&_=' + Date.now()).then(r => r.json()).then(data => {
+                    const ainda = (data || []).some(x => x.nome === m.nome && x.mensagem === m.mensagem);
+                    const ultimo = (data || [])[(data || []).length - 1] || {};
+                    const fixado = ultimo.nome === m.nome && ultimo.mensagem === m.mensagem;
+                    if (acao === 'apagar' && !ainda) status.textContent = '✅ Recado apagado.';
+                    else if (acao === 'fixar' && fixado) status.textContent = '✅ Recado fixado no topo.';
+                    else {
+                        status.textContent = '⚠️ O servidor não confirmou (pacote de moderação ainda não ligado ou senha errada). Nada foi alterado.';
+                        sessionStorage.removeItem('top_admin_token');
+                    }
+                    carregarMuralAdmin();
+                }).catch(() => { status.textContent = '⚠️ Não consegui confirmar. Atualize a lista.'; });
+            }, 4000);
         }
 
         // Aceita live do YouTube e do TikTok. Devolve {tipo, link}

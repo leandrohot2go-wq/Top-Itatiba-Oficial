@@ -1,0 +1,75 @@
+// ============================================================
+// MODERAÇÃO DO ADMIN — Rádio Top Itatiba (Apps Script)
+// Colar como arquivo novo "Moderacao.gs" no projeto
+// proj 2 top itatiba, ligar os 2 ganchos no doPost (ver
+// LEIA-ME-pacote-proximo.txt) e definir a propriedade
+// ADMIN_TOKEN com uma senha forte (a mesma que o Leandro
+// digita no painel). Sem ADMIN_TOKEN definido, NADA é
+// apagado/alterado — ação destrutiva nunca fica aberta.
+// Estruturas conferidas na planilha em 2026-12-30:
+//   Mural: A=Data/Hora, B=Nome, C=Mensagem (D=Status novo)
+//   BATALHA TOP: A1/B1 = opções, A2/B2 = votos
+// ============================================================
+
+var MOD_PLANILHA_ID = '1qJTkc17IQb8wOqezuABVIFgr7oPmodXu7OxHszsOdCA';
+
+function moderacaoTokenOk_(dados) {
+  var esperado = PropertiesService.getScriptProperties().getProperty('ADMIN_TOKEN');
+  if (!esperado) return false; // sem senha configurada, recusa tudo
+  return String((dados && dados.token) || '') === String(esperado);
+}
+
+// Gancho do doPost: action=mural_admin, acao=aprovar|fixar|apagar
+function moderacaoMural_(dados) {
+  if (!moderacaoTokenOk_(dados)) return { ok: false, erro: 'token' };
+  var ss = SpreadsheetApp.openById(MOD_PLANILHA_ID);
+  var aba = ss.getSheetByName('Mural');
+  if (!aba) return { ok: false, erro: 'sem aba Mural' };
+  if (String(aba.getRange(1, 4).getValue() || '') === '') {
+    aba.getRange(1, 4).setValue('Status');
+  }
+  var nome = String((dados && dados.nome) || '');
+  var mensagem = String((dados && dados.mensagem) || '');
+  var valores = aba.getDataRange().getValues();
+  var linha = -1;
+  // Última ocorrência exata (nome+mensagem), de baixo pra cima.
+  for (var i = valores.length - 1; i >= 1; i--) {
+    if (String(valores[i][1] || '') === nome &&
+        String(valores[i][2] || '') === mensagem) { linha = i + 1; break; }
+  }
+  if (linha < 2) return { ok: false, erro: 'recado nao encontrado' };
+  var acao = String((dados && dados.acao) || '');
+  if (acao === 'apagar') {
+    aba.deleteRow(linha);
+  } else if (acao === 'aprovar') {
+    aba.getRange(linha, 4).setValue('aprovado');
+  } else if (acao === 'fixar') {
+    // Fixar = mover pra última linha (o painel mostra os mais
+    // recentes primeiro, então ele fica no topo) + status.
+    var registro = aba.getRange(linha, 1, 1, 4).getValues()[0];
+    registro[3] = 'fixado';
+    aba.appendRow(registro);
+    aba.deleteRow(linha);
+  } else {
+    return { ok: false, erro: 'acao desconhecida' };
+  }
+  return { ok: true, acao: acao };
+}
+
+// Gancho do doPost: action=batalha_admin, op1/op2/zerar
+function moderacaoBatalha_(dados) {
+  if (!moderacaoTokenOk_(dados)) return { ok: false, erro: 'token' };
+  var op1 = String((dados && dados.op1) || '').trim().slice(0, 80);
+  var op2 = String((dados && dados.op2) || '').trim().slice(0, 80);
+  if (!op1 || !op2) return { ok: false, erro: 'opcoes vazias' };
+  var ss = SpreadsheetApp.openById(MOD_PLANILHA_ID);
+  var aba = ss.getSheetByName('BATALHA TOP');
+  if (!aba) return { ok: false, erro: 'sem aba BATALHA TOP' };
+  aba.getRange(1, 1).setValue(op1);
+  aba.getRange(1, 2).setValue(op2);
+  if (dados.zerar) {
+    aba.getRange(2, 1).setValue(0);
+    aba.getRange(2, 2).setValue(0);
+  }
+  return { ok: true, op1: op1, op2: op2 };
+}
