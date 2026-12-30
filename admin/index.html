@@ -193,6 +193,7 @@
             <a href="javascript:void(0)" onclick="scrollPara('secao-alerta')">🚨 ALERTA</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-stats')">AUDIÊNCIA</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-estatisticas')">ESTATÍSTICAS</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-radiosnet')">📻 RADIOSNET</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-tv')">TV AO VIVO</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-clipes')">VÍDEO CLIPES</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-noticias')">PLANTÃO TOP</a>
@@ -285,6 +286,27 @@
                     </div>
                 </div>
                 <p class="estat-nota" id="estat-nota"></p>
+            </div>
+
+
+            <!-- RADIOSNET / RADIOS.COM.BR (lotes da pagina oficial) -->
+            <div id="secao-radiosnet" class="card-admin card-estatisticas">
+                <h3>📻 RadiosNet / Radios.com.br</h3>
+                <p class="estat-fonte" id="radiosnet-fonte">Carregando números do Radios.com.br…</p>
+                <div class="estat-numeros" id="radiosnet-numeros"></div>
+                <div class="estat-graficos">
+                    <div class="estat-grafico">
+                        <h4>Acessos por mês (portal/app RadiosNet)</h4>
+                        <div id="radiosnet-grafico-meses"></div>
+                    </div>
+                    <div class="estat-grafico">
+                        <h4>Posição no ranking (Dez/2026)</h4>
+                        <div id="radiosnet-ranking"></div>
+                    </div>
+                </div>
+                <p class="estat-nota" id="radiosnet-nota"></p>
+                <a class="btn-planilha" href="https://www.radios.com.br/graficos/radio-top-itatiba/147958" target="_blank" rel="noopener">📈 Ver gráficos oficiais no Radios.com.br</a>
+                <a class="btn-planilha" href="https://www.radios.com.br/aovivo/radio-top-itatiba/147958" target="_blank" rel="noopener">▶️ Ouvir no Radios.com.br</a>
             </div>
 
             <div class="card-admin card-mural">
@@ -484,6 +506,7 @@
             atualizarAudiencia();
             carregarMuralAdmin();
             carregarEstatisticas();
+            carregarRadiosNet();
             checarStatusRadio();
             carregarUltimasMusicas();
             carregarRanking();
@@ -547,6 +570,72 @@
                 'Números do painel srvsh, atualizados manualmente (1x por mês). ' +
                 'O contador "Ouvintes Online" acima é o número real de agora.';
         }
+
+        // RadiosNet / Radios.com.br: numeros dos lotes da pagina oficial,
+        // copiados para radiosnet.json (ver LEIA-ME-radiosnet.txt).
+        function carregarRadiosNet() {
+            fetch('radiosnet.json?_=' + Date.now(), { cache: 'no-cache' })
+                .then(r => { if (!r.ok) throw new Error('json'); return r.json(); })
+                .then(desenharRadiosNet)
+                .catch(() => {
+                    document.getElementById('radiosnet-fonte').textContent =
+                        'Não consegui carregar os números do RadiosNet agora. Recarregue o painel daqui a pouco.';
+                });
+        }
+        function desenharRadiosNet(d) {
+            const fmt = n => Number(n || 0).toLocaleString('pt-BR');
+            const p = String(d.atualizadoEm || '').split('-');
+            const dataFmt = p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : d.atualizadoEm;
+            document.getElementById('radiosnet-fonte').textContent =
+                (d.periodo || '') + ' · ' + (d.segmento || '') + ' · coletado em ' + dataFmt;
+            const cidade = (d.ranking || [])[0] || {};
+            const numeros = [
+                [cidade.posicao ? cidade.posicao + 'º' : '', 'Posição em Itatiba 🏆'],
+                [fmt(d.acessosMes), 'Acessos no mês (RadiosNet)'],
+                [fmt(d.totalAcumulado), 'Acessos acumulados'],
+                [fmt(d.votosTotal), 'Votos no total (' + fmt(d.votosMes) + ' no mês)']
+            ];
+            const caixa = document.getElementById('radiosnet-numeros');
+            caixa.innerHTML = '';
+            numeros.forEach(([valor, rotulo]) => {
+                const div = document.createElement('div');
+                div.className = 'estat-numero';
+                const b = document.createElement('b');
+                b.textContent = valor;
+                const span = document.createElement('span');
+                span.textContent = rotulo;
+                div.append(b, span);
+                caixa.appendChild(div);
+            });
+            graficoColunas(document.getElementById('radiosnet-grafico-meses'),
+                (d.meses || []).map(m => ({ rotulo: m.rotulo || m.mes, valor: Number(m.acessos) || 0 })));
+            const rank = document.getElementById('radiosnet-ranking');
+            rank.innerHTML = '';
+            (d.ranking || []).forEach(r => {
+                const linha = document.createElement('div');
+                linha.className = 'estat-barra-linha';
+                const nome = document.createElement('span');
+                nome.className = 'estat-barra-nome';
+                nome.textContent = r.escopo;
+                const valor = document.createElement('span');
+                valor.className = 'estat-barra-valor';
+                valor.style.minWidth = 'auto';
+                valor.textContent = fmt(r.posicao) + 'º' + (r.percentual ? ' · ' + r.percentual : '');
+                linha.append(nome, valor);
+                rank.appendChild(linha);
+                if (r.nota) {
+                    const nota = document.createElement('p');
+                    nota.className = 'estat-nota';
+                    nota.textContent = r.nota;
+                    rank.appendChild(nota);
+                }
+            });
+            const posicoes = (d.meses || []).map(m => (m.rotulo || m.mes) + ' ' + m.posicaoItatiba + 'º').join(' · ');
+            document.getElementById('radiosnet-nota').textContent =
+                'Posição em Itatiba por mês: ' + posicoes + '. ' + (d.lote || '') +
+                ' Acessos contam quem ouviu alguns minutos pelo portal/app RadiosNet.';
+        }
+
         function graficoColunas(alvo, itens) {
             alvo.innerHTML = '';
             if (!itens.length) { alvo.textContent = 'Sem dados ainda.'; return; }

@@ -1,0 +1,72 @@
+{
+  "atualizadoEm": "2026-12-30",
+  "fonte": "Radios.com.br / app RadiosNet - pagina oficial de graficos",
+  "lote": "Ultimo lote 28/12/2026, referente a 10-27/12/2026. Nao e tempo real: lotes 2-3x por mes.",
+  "periodo": "Dezembro de 2026",
+  "acessosMes": 109,
+  "totalAcumulado": 24612,
+  "votosMes": 0,
+  "votosTotal": 12,
+  "meses": [
+    {
+      "mes": "2026-07",
+      "rotulo": "Jul/26",
+      "acessos": 89,
+      "posicaoItatiba": 3
+    },
+    {
+      "mes": "2026-08",
+      "rotulo": "Ago/26",
+      "acessos": 130,
+      "posicaoItatiba": 2
+    },
+    {
+      "mes": "2026-09",
+      "rotulo": "Set/26",
+      "acessos": 141,
+      "posicaoItatiba": 2
+    },
+    {
+      "mes": "2026-10",
+      "rotulo": "Out/26",
+      "acessos": 151,
+      "posicaoItatiba": 2
+    },
+    {
+      "mes": "2026-11",
+      "rotulo": "Nov/26",
+      "acessos": 142,
+      "posicaoItatiba": 3
+    },
+    {
+      "mes": "2026-12",
+      "rotulo": "Dez/26",
+      "acessos": 109,
+      "posicaoItatiba": 2
+    }
+  ],
+  "ranking": [
+    {
+      "escopo": "Itatiba (cidade)",
+      "posicao": 2,
+      "percentual": "10,792%",
+      "nota": "1o: Radio Vitrola de Itatiba, 734 acessos"
+    },
+    {
+      "escopo": "Regiao Braganca Paulista",
+      "posicao": 22,
+      "percentual": "1,214%"
+    },
+    {
+      "escopo": "Estado de Sao Paulo",
+      "posicao": 1828
+    },
+    {
+      "escopo": "Brasil",
+      "posicao": 9171
+    }
+  ],
+  "segmento": "Todos Segmentos + WEB",
+  "linkGraficos": "https://www.radios.com.br/graficos/radio-top-itatiba/147958",
+  "linkOuvir": "https://www.radios.com.br/aovivo/radio-top-itatiba/147958"
+}

@@ -1,0 +1,20 @@
+RADIOSNET / RADIOS.COM.BR NO ADMIN - COMO ATUALIZAR
+====================================================
+
+A secao "RadiosNet / Radios.com.br" do painel (/admin/) le o arquivo
+admin/radiosnet.json e desenha posicao, numeros e grafico sozinha.
+Fonte oficial: https://www.radios.com.br/graficos/radio-top-itatiba/147958
+Ouvir: https://www.radios.com.br/aovivo/radio-top-itatiba/147958
+
+A pagina NAO e tempo real: os lotes saem 2-3x por mes. Acessos contam
+quem ouviu alguns minutos pelo portal/app RadiosNet.
+
+Para atualizar quando sair lote novo:
+1. Abra a pagina oficial de graficos acima.
+2. Edite admin/radiosnet.json com os numeros que a pagina mostrar:
+   atualizadoEm (data da coleta), lote, periodo, acessosMes,
+   totalAcumulado, votosMes, votosTotal, ranking (posicao/percentual)
+   e acrescente o mes em "meses" {mes, rotulo, acessos, posicaoItatiba}.
+   O grafico de colunas cresce sozinho. Nunca inventar numero.
+3. Publique (commit na branch main, conta leandrohot2go-wq) e confira
+   no admin. Se nao aparecer, feche e abra o app do painel.
