@@ -4374,22 +4374,31 @@
                 [23,24,"23h–00h","Clássicos Top","Flashback e clássicos"]
             ];
             const sabado = [
-                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Musical Leve","Pra começar o sábado"],
-                [6,10,"06h–10h","Manhã de Sábado Top","Pedidos no WhatsApp"],[10,10.5,"10h–10h30","Expresso Top","30 min direto"],
-                [10.5,12,"10h30–12h","Musical Festa","Sertanejo e pop animado"],[12,13,"12h–13h","Ranking Top da Semana","As 20 mais pedidas"],
-                [13,18,"13h–18h","Tarde de Sábado","Festa, Trio Top e Canta Aí"],[18,22,"18h–22h","Noite de Sábado Top","Esquenta do sabadão"],
+                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Transição","O ritmo sobe aos poucos"],
+                [6,10,"06h–10h","Manhã de Sábado","Pedidos no WhatsApp"],[10,10.5,"10h–10h30","Expresso Top","30 min direto, sem intervalo"],
+                [10.5,12,"10h30–12h","Musical Festa","Sertanejo e pop animado"],[12,12.5,"12h–12h30","Expresso Top","30 min direto"],
+                [12.5,14,"12h30–14h","Trio Top + Canta Aí","Os melhores da semana"],
+                [14,18,"14h–18h","Ranking Top da Semana","As 20 mais pedidas em contagem"],
+                [18,18.5,"18h–18h30","Expresso Top","30 min direto"],
+                [18.5,22,"18h30–22h","Noite de Sábado","Esquenta do sabadão"],
                 [22,24,"22h–00h","Clássicos Top","Flashback"]
             ];
             const domingo = [
-                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Musical Leve","Domingo tranquilo"],
-                [6,10,"06h–10h","Domingo Top","Leve, pra família"],[10,10.5,"10h–10h30","Expresso Top","30 min direto"],
-                [10.5,12,"10h30–12h","Musical","Variadas"],[12,14,"12h–14h","Almoço com a Top","Sertanejo raiz e modão"],
-                [14,18,"14h–18h","Tarde de Domingo","Pedidos, Trio e As 8 Melhores"],[18,22,"18h–22h","Love Night","Românticas de domingo"],
+                [0,4,"00h–04h","Corujão da Top","Lentas e clássicos"],[4,6,"04h–06h","Transição","O ritmo sobe aos poucos"],
+                [6,10,"06h–10h","Domingo Top","Leve, pra família"],[10,10.5,"10h–10h30","Expresso Top","30 min direto, sem intervalo"],
+                [10.5,12,"10h30–12h","Musical","Variadas sertanejo e pop"],[12,12.5,"12h–12h30","Expresso Top","30 min direto"],
+                [12.5,14,"12h30–14h","Almoço com a Top","Sertanejo raiz e modão"],
+                [14,18,"14h–18h","Tarde de Domingo","Pedidos, Trio e As 8 Melhores"],
+                [18,18.5,"18h–18h30","Expresso Top","30 min direto"],
+                [18.5,22,"18h30–22h","Love Night Domingo","Românticas de domingo"],
                 [22,24,"22h–00h","Clássicos Top","Flashback"]
             ];
+            const feriados = ["01-01","04-21","05-01","09-07","10-12","11-02","11-15","11-20","12-25"];
             const agora = new Date();
             const dia = agora.getDay();
-            const grade = dia === 6 ? sabado : (dia === 0 ? domingo : semana);
+            const hoje = String(agora.getMonth()+1).padStart(2,'0') + '-' + String(agora.getDate()).padStart(2,'0');
+            const ehFeriado = feriados.indexOf(hoje) !== -1;
+            const grade = ehFeriado ? domingo : (dia === 6 ? sabado : (dia === 0 ? domingo : semana));
             const horaAtual = agora.getHours() + agora.getMinutes() / 60;
             document.getElementById('prog-lista').innerHTML = grade.map(function(item) {
                 const noAr = (horaAtual >= item[0] && horaAtual < item[1]) ? 'no-ar' : '';
