@@ -2,12 +2,13 @@
 // Escopo só da pasta /admin/, sem sobrepor o app da rádio
 // (scope /index.html). Cache próprio (prefixo top-admin-): na
 // ativação apaga só caches antigos do admin, nunca os do site.
-const cacheName = 'top-admin-v5';
+const cacheName = 'top-admin-v6';
 
 const staticAssets = [
   './',
   './index.html',
   './manifest.json',
+  './estatisticas.json',
   '../icon-admin.svg',
   '../logo.png'
 ];

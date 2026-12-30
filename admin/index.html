@@ -54,6 +54,21 @@
         .aba-link span { display:block; font-size:12px; color:#aaa; line-height:1.4; }
         .planilha-nota { font-size:12px; color:#aaa; line-height:1.5; margin:14px 0 0; }
         .card-stats { border-top: 4px solid var(--verde); text-align: center; }
+        .card-estatisticas { border-top: 4px solid var(--azul); grid-column: 1 / -1; }
+        .estat-fonte { font-size: 12px; color: #aaa; margin: -6px 0 16px; }
+        .estat-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 12px; margin-bottom: 18px; }
+        .estat-numero { background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; padding: 14px 10px; text-align: center; }
+        .estat-numero b { display: block; font-size: 30px; color: var(--verde); line-height: 1.1; }
+        .estat-numero span { display: block; font-size: 11px; color: #aaa; text-transform: uppercase; margin-top: 5px; line-height: 1.35; }
+        .estat-graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
+        .estat-grafico h4 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #ddd; }
+        .estat-grafico svg { width: 100%; height: auto; display: block; }
+        .estat-barra-linha { display: grid; grid-template-columns: minmax(0, 1.2fr) 2fr 44px; gap: 10px; align-items: center; font-size: 13px; margin-bottom: 9px; }
+        .estat-barra-nome { overflow-wrap: break-word; }
+        .estat-barra-trilho { background: rgba(255,255,255,0.08); border-radius: 99px; height: 14px; overflow: hidden; }
+        .estat-barra { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--azul), var(--magenta)); min-width: 3px; }
+        .estat-barra-valor { text-align: right; font-weight: bold; }
+        .estat-nota { font-size: 12px; color: #aaa; line-height: 1.5; margin: 14px 0 0; }
         .input-group { margin-bottom: 15px; }
         label { display: block; font-size: 12px; color: #888; margin-bottom: 5px; text-transform: uppercase; }
         input, textarea { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #333; background: #000; color: white; font-size: 14px; box-sizing: border-box; }
@@ -151,6 +166,7 @@
         <nav>
             <a href="#" class="active">DASHBOARD</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-stats')">AUDIÊNCIA</a>
+            <a href="javascript:void(0)" onclick="scrollPara('secao-estatisticas')">ESTATÍSTICAS</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-tv')">TV AO VIVO</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-clipes')">VÍDEO CLIPES</a>
             <a href="javascript:void(0)" onclick="scrollPara('secao-noticias')">PLANTÃO TOP</a>
@@ -182,6 +198,32 @@
                 <h3>Estatísticas de Execução</h3>
                 <p style="font-size: 12px; color: #aaa; margin-bottom: 15px;">Gerência: Mais tocadas</p>
                 <button class="btn-on" onclick="abrirPainelAdmin()">VER RELATÓRIO</button>
+            </div>
+
+            <!-- ESTATÍSTICAS DO STREAMING (painel srvsh) -->
+            <div id="secao-estatisticas" class="card-admin card-estatisticas">
+                <h3>📊 Estatísticas do Streaming</h3>
+                <p class="estat-fonte" id="estat-fonte">Carregando números do painel srvsh…</p>
+                <div class="estat-numeros" id="estat-numeros"></div>
+                <div class="estat-graficos">
+                    <div class="estat-grafico" id="estat-grafico-meses-wrap">
+                        <h4>Ouvintes por mês</h4>
+                        <div id="estat-grafico-meses"></div>
+                    </div>
+                    <div class="estat-grafico hidden" id="estat-grafico-dias-wrap">
+                        <h4>Ouvintes por dia</h4>
+                        <div id="estat-grafico-dias"></div>
+                    </div>
+                    <div class="estat-grafico">
+                        <h4>Onde ouvem (players)</h4>
+                        <div id="estat-players"></div>
+                    </div>
+                    <div class="estat-grafico">
+                        <h4>Cidades que mais ouvem</h4>
+                        <div id="estat-cidades"></div>
+                    </div>
+                </div>
+                <p class="estat-nota" id="estat-nota"></p>
             </div>
 
             <!-- DISPARADOR DE AVISOS PUSH -->
@@ -345,6 +387,110 @@
             });
             atualizarAudiencia();
             carregarMuralAdmin();
+            carregarEstatisticas();
+        }
+
+        // Estatísticas do painel srvsh, copiadas para estatisticas.json
+        // (sem senha no site; ver LEIA-ME-estatisticas.txt). Gráficos em
+        // SVG/barras próprias, sem biblioteca, pra o painel continuar leve.
+        function carregarEstatisticas() {
+            fetch('estatisticas.json?_=' + Date.now(), { cache: 'no-cache' })
+                .then(r => { if (!r.ok) throw new Error('json'); return r.json(); })
+                .then(desenharEstatisticas)
+                .catch(() => {
+                    document.getElementById('estat-fonte').textContent =
+                        'Não consegui carregar as estatísticas agora. Recarregue o painel daqui a pouco.';
+                });
+        }
+        function desenharEstatisticas(d) {
+            const fmtData = (iso) => {
+                const p = String(iso || '').split('-');
+                return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : iso;
+            };
+            document.getElementById('estat-fonte').textContent =
+                (d.periodo || '') + ' · fonte: ' + (d.fonte || 'painel srvsh') +
+                ' · atualizado em ' + fmtData(d.atualizadoEm);
+            const numeros = [
+                [d.ouvintesMes, 'Ouvintes no mês'],
+                [d.ouvintesUnicos, 'Ouvintes únicos'],
+                [d.picoPorDia, 'Pico de ouvintes/dia'],
+                [d.tempoMedio, 'Tempo médio ouvindo'],
+                [d.melhoresHorarios, 'Melhores horários']
+            ];
+            const caixa = document.getElementById('estat-numeros');
+            caixa.innerHTML = '';
+            numeros.forEach(([valor, rotulo]) => {
+                if (valor === undefined || valor === null || valor === '') return;
+                const div = document.createElement('div');
+                div.className = 'estat-numero';
+                const b = document.createElement('b');
+                b.textContent = valor;
+                if (String(valor).length > 6) b.style.fontSize = '19px';
+                const span = document.createElement('span');
+                span.textContent = rotulo;
+                div.append(b, span);
+                caixa.appendChild(div);
+            });
+            graficoColunas(document.getElementById('estat-grafico-meses'),
+                (d.meses || []).map(m => ({ rotulo: m.rotulo || m.mes, valor: Number(m.ouvintes) || 0 })));
+            const dias = (d.porDia || []).map(x => ({ rotulo: x.dia, valor: Number(x.ouvintes) || 0 }));
+            if (dias.length) {
+                document.getElementById('estat-grafico-dias-wrap').classList.remove('hidden');
+                graficoColunas(document.getElementById('estat-grafico-dias'), dias);
+            }
+            barrasHorizontais(document.getElementById('estat-players'), d.players || []);
+            barrasHorizontais(document.getElementById('estat-cidades'), d.cidades || []);
+            document.getElementById('estat-nota').textContent =
+                'Números do painel srvsh, atualizados manualmente (1x por mês). ' +
+                'O contador "Ouvintes Online" acima é o número real de agora.';
+        }
+        function graficoColunas(alvo, itens) {
+            alvo.innerHTML = '';
+            if (!itens.length) { alvo.textContent = 'Sem dados ainda.'; return; }
+            const max = Math.max(...itens.map(i => i.valor), 1);
+            const largura = 520, altura = 210, base = 168, topo = 28;
+            const passo = largura / itens.length;
+            const larguraBarra = Math.min(64, passo * 0.58);
+            let svg = '<svg viewBox="0 0 ' + largura + ' ' + altura + '" role="img" aria-label="Gráfico de ouvintes">';
+            svg += '<line x1="8" y1="' + base + '" x2="' + (largura - 8) + '" y2="' + base + '" stroke="rgba(255,255,255,0.25)"/>';
+            itens.forEach((item, i) => {
+                const h = Math.max(3, (item.valor / max) * (base - topo));
+                const x = i * passo + (passo - larguraBarra) / 2;
+                const y = base - h;
+                svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + larguraBarra.toFixed(1) +
+                    '" height="' + h.toFixed(1) + '" rx="6" fill="#00d4ff"/>';
+                svg += '<text x="' + (x + larguraBarra / 2).toFixed(1) + '" y="' + (y - 7).toFixed(1) +
+                    '" fill="#fff" font-size="15" font-weight="bold" text-anchor="middle">' + item.valor + '</text>';
+                svg += '<text x="' + (x + larguraBarra / 2).toFixed(1) + '" y="' + (base + 22) +
+                    '" fill="#aaa" font-size="13" text-anchor="middle">' +
+                    String(item.rotulo || '').replace(/[<>&"]/g, '') + '</text>';
+            });
+            svg += '</svg>';
+            alvo.innerHTML = svg;
+        }
+        function barrasHorizontais(alvo, itens) {
+            alvo.innerHTML = '';
+            if (!itens.length) { alvo.textContent = 'Sem dados ainda.'; return; }
+            const max = Math.max(...itens.map(i => Number(i.ouvintes) || 0), 1);
+            itens.forEach(item => {
+                const valor = Number(item.ouvintes) || 0;
+                const linha = document.createElement('div');
+                linha.className = 'estat-barra-linha';
+                const nome = document.createElement('span');
+                nome.className = 'estat-barra-nome';
+                nome.textContent = item.nome;
+                const trilho = document.createElement('div');
+                trilho.className = 'estat-barra-trilho';
+                const barra = document.createElement('div');
+                barra.className = 'estat-barra';
+                barra.style.width = Math.max(2, valor / max * 100) + '%';
+                trilho.appendChild(barra);
+                const num = document.createElement('span');
+                num.className = 'estat-barra-valor';
+                num.textContent = valor;
+                linha.append(nome, trilho, num);
+                alvo.appendChild(linha);
+            });
         }
 
         // Função de relatório da gerência corrigida para POST (Sem CORS)

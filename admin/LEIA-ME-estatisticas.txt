@@ -1,0 +1,31 @@
+ESTATISTICAS DO ADMIN - COMO ATUALIZAR
+======================================
+
+A secao "Estatisticas do Streaming" do painel (/admin/) le o arquivo
+admin/estatisticas.json deste repositorio e desenha os numeros e
+graficos sozinha. Nao ha senha nem credencial no site: os numeros sao
+copiados do painel srvsh (srvsh.com.br/novo/dashboard, Streaming 6674,
+menu Estatisticas) para o JSON.
+
+Para atualizar (1x por mes basta, ou quando quiser):
+1. Entre no painel srvsh e abra as Estatisticas do mes.
+2. Edite admin/estatisticas.json com os numeros que o painel mostrar:
+   - atualizadoEm: data da coleta (AAAA-MM-DD)
+   - periodo, ouvintesMes, ouvintesUnicos, picoPorDia, tempoMedio,
+     melhoresHorarios
+   - meses: acrescente um item por mes {"mes":"2027-01",
+     "rotulo":"Jan/2027","ouvintes":0,"unicos":0} - o grafico de
+     ouvintes por mes cresce sozinho.
+   - porDia: se coletar a serie diaria, preencha
+     [{"dia":"01/12","ouvintes":0}, ...] e o grafico por dia aparece.
+     Vazio = grafico por dia nao aparece (nunca inventar numero).
+   - cidades e players: listas {"nome":"...","ouvintes":0}.
+3. Publique (commit na branch main). O admin busca o JSON sem cache
+   pesado; se nao aparecer, feche e abra o app do painel.
+
+Automatico um dia? O srvsh nao expoe API publica de estatisticas
+conhecida; buscar direto do navegador exigiria login/senha no site
+publico, o que NAO deve ser feito. Alternativa futura: um robo fora
+do site (ex.: Apps Script com acesso guardado no servidor) que leia o
+painel e grave os numeros numa planilha/JSON. Ate la, atualizacao
+manual mensal pelo JSON acima.
