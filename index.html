@@ -13,16 +13,11 @@
         // URL canônica do app da rádio é /index.html (é o scope do
         // manifest). Sem isso, abrir pela raiz (/) deixa a página fora
         // do scope e o Chrome mistura com o app admin (/admin/).
-        // TV (LG Web0S, Samsung Tizen etc.): o navegador da TV nao
-        // aguenta a pagina completa (302 KB + clipe + animacoes) e
-        // mostra 'pagina nao disponivel'. Vai pra pagina leve /tv.html
-        // antes de renderizar qualquer coisa. ?completo=1 forca o site
-        // completo. Atencao: LG escreve 'Web0S' com zero e 'SMART-TV'
-        // com hifen — a regex antiga (/webOS|SmartTV/) nao pegava.
-        var uaTV = /Smart[ -]?TV|Web0S|webOS|Tizen|NetCast|HbbTV|BRAVIA|CrKey|VIDAA|Android TV/i.test(navigator.userAgent || '');
-        if (uaTV && !/[?&]completo=1/.test(location.search)) {
-            location.replace('/tv.html');
-        } else if (location.pathname === '/') history.replaceState(null, '', '/index.html' + location.search + location.hash);
+        // TV abre o site completo como antes (sem redirect pra
+        // /tv.html — Leandro achou a pagina leve feia, 31/12). Na TV
+        // o modo leve automatico (abaixo) e a ausencia de service
+        // worker seguram o peso sem mudar o visual da pagina.
+        if (location.pathname === '/') history.replaceState(null, '', '/index.html' + location.search + location.hash);
     </script>
     <link rel="manifest" href="manifest.json">
     <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
@@ -67,7 +62,7 @@
             // sem efeito da batida). Os efeitos já são limitados (~30fps
             // no visualizador, cidade leve), então o PC aguenta. Só o
             // ?leve=1 manual força o leve aqui.
-            // TV que forcou o site completo (?completo=1): sempre leve.
+            // TV no site completo: sempre modo leve (visual igual).
             // Sem isso o controle remoto (pointer fine) + tela grande
             // faziam a TV cair na regra de PC e rodar o modo completo,
             // que travava o navegador dela.
