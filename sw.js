@@ -1,4 +1,4 @@
-// Rádio Top Itatiba — Service Worker v16
+// Rádio Top Itatiba — Service Worker v17
 // v16: fallback seguro pra TV antiga: navegacao nunca resolve vazia
 // (cache limpo + rede falhando virava 'pagina nao disponivel' na TV).
 // v14: metadados com retry rapido e fontes em paralelo, capa validada (sem quadro preto), visualizador independente de metadado.
@@ -17,7 +17,7 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v16';
+const cacheName = 'top-itatiba-v17';
 
 const staticAssets = [
   './top1.jpg',

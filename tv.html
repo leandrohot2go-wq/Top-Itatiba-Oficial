@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rádio Top Itatiba FM 91.5 — TV</title>
+<meta name="description" content="Ouça a Rádio Top Itatiba FM 91.5 ao vivo na sua TV.">
+<link rel="icon" href="logo.png">
+<style>
+  body { margin:0; background:#1a0533; color:#fff; font-family:Arial, Helvetica, sans-serif; text-align:center; }
+  .caixa { max-width:900px; margin:0 auto; padding:40px 20px; }
+  img.logo { width:260px; max-width:60%; }
+  h1 { font-size:44px; margin:18px 0 4px; }
+  .slogan { font-size:22px; color:#e9c6ff; margin:0 0 26px; }
+  #musica { font-size:28px; min-height:36px; margin:0 0 8px; }
+  #ouvintes { font-size:18px; color:#c9a7eb; min-height:24px; margin:0 0 30px; }
+  #botao { font-size:34px; font-weight:bold; color:#fff; background:#b01a7a; border:0; border-radius:60px; padding:24px 70px; cursor:pointer; }
+  #botao:focus, #botao:hover { background:#d62695; outline:4px solid #fff; }
+  .links { margin-top:36px; font-size:18px; }
+  .links a { color:#e9c6ff; }
+</style>
+</head>
+<body>
+<div class="caixa">
+  <img class="logo" src="logo.png" alt="Rádio Top Itatiba FM 91.5">
+  <h1>Rádio Top Itatiba FM 91.5</h1>
+  <p class="slogan">Conectada com você</p>
+  <p id="musica">Ao vivo</p>
+  <p id="ouvintes"></p>
+  <button id="botao" type="button">&#9654; OUVIR AO VIVO</button>
+  <audio id="radio" preload="none">
+    <source src="https://server27.srvsh.com.br:6674/stream" type="audio/aac">
+  </audio>
+  <p class="links"><a href="/index.html?completo=1">Abrir o site completo</a></p>
+</div>
+<script>
+  // Pagina leve pra TV: sem service worker, sem animacao, sem clipe.
+  // So o essencial: tocar a radio e mostrar a musica atual.
+  var radio = document.getElementById('radio');
+  var botao = document.getElementById('botao');
+  var tocando = false;
+  botao.onclick = function () {
+    if (tocando) {
+      radio.pause();
+      tocando = false;
+      botao.innerHTML = '&#9654; OUVIR AO VIVO';
+    } else {
+      radio.load();
+      var p = radio.play();
+      if (p && p.catch) p.catch(function () {});
+      tocando = true;
+      botao.innerHTML = '&#10073;&#10073; PAUSAR';
+    }
+  };
+  radio.onerror = function () {
+    if (tocando) document.getElementById('musica').innerHTML = 'Reconectando...';
+  };
+  function atualizarMusica() {
+    var cb = '__topTv' + new Date().getTime();
+    var script = document.createElement('script');
+    window[cb] = function (dados) {
+      try {
+        if (dados && dados.songtitle) {
+          document.getElementById('musica').innerHTML = dados.songtitle;
+        }
+        if (dados && dados.currentlisteners != null) {
+          document.getElementById('ouvintes').innerHTML = dados.currentlisteners + ' ouvindo agora';
+        }
+      } catch (e) {}
+      delete window[cb];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    script.onerror = function () {
+      delete window[cb];
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+    script.src = 'https://server27.srvsh.com.br:6674/stats?sid=1&json=1&callback=' + cb + '&t=' + new Date().getTime();
+    document.head.appendChild(script);
+  }
+  atualizarMusica();
+  setInterval(atualizarMusica, 30000);
+  botao.focus();
+</script>
+</body>
+</html>
