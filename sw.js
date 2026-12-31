@@ -1,4 +1,5 @@
-// Rádio Top Itatiba — Service Worker v13
+// Rádio Top Itatiba — Service Worker v14
+// v14: metadados com retry rapido e fontes em paralelo, capa validada (sem quadro preto), visualizador independente de metadado.
 // v13: modo leve não derruba mais celular capaz (clipe/animações de volta).
 // v9: ícones de notificação próprios (badge nota/sino + icon-aviso)
 // no cache, pra barra de status não mostrar ponto branco.
@@ -14,7 +15,7 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v13';
+const cacheName = 'top-itatiba-v14';
 
 const staticAssets = [
   './top1.jpg',

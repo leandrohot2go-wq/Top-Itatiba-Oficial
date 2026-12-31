@@ -296,7 +296,8 @@
 
         /* PLAYER & CONTROLES */
         .player-bar { background: linear-gradient(90deg, #120c22 0%, #2e003e 100%); color: white; padding: 25px 15px; display: flex; flex-direction: column; align-items: center; gap: 15px; box-shadow: 0 -5px 30px rgba(0,0,0,0.9); border-top: 2px solid var(--magenta); position: relative; overflow: hidden; transition: border-color 1s ease; }
-        #visualizer-canvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.55; pointer-events: none; }
+        #visualizer-canvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 100%; z-index: 0; opacity: 0.7; pointer-events: none; }
+        .player-bar.tocando .bar { animation: equalizer 1s infinite ease-in-out; }
         /* No PC o efeito da batida aparece mais forte atrás do player */
         @media (min-width: 821px) { #visualizer-canvas { opacity: 0.8; } }
         .player-bar > div { position: relative; z-index: 2; }
@@ -705,7 +706,7 @@
                 <div class="video-embed-container">
                     <div class="video-embed">
                         <div id="blur-bg" class="bg-blur-layer" style="background-image: url('logo.png');"></div>
-                        <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum">
+                        <img id="capa-album-tv" src="logo.png" class="capa-tv-img" alt="Capa do Álbum" onerror="if(!this.dataset.capaFallback){this.dataset.capaFallback='1';this.src='logo.png';}">
                         <iframe id="clipe-tv" class="clipe-tv-iframe" title="Clipe da música tocando" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
                     </div>
                 </div>
@@ -1083,6 +1084,42 @@
         let mediaEstadoDesejado = "none";
         let mediaUltimaAtualizacao = 0;
 
+        // Capa nunca quebrada: a imagem nova só entra depois de carregar
+        // de verdade (preload). Se a URL da planilha/iTunes falhar, fica a
+        // capa anterior (ou a logo) — nada de quadro preto "Capa do Álbum".
+        // Sem crossOrigin forçado: capa sem CORS ainda aparece (só a cor
+        // do ColorThief é que pode não sair, e isso já é tratado).
+        let capaSeq = 0;
+        function definirCapaSegura(url, aoAplicar) {
+            const img = document.getElementById('capa-album-tv');
+            const destino = String(url || '').trim() || 'logo.png';
+            const seq = ++capaSeq;
+            const aplicar = (final) => {
+                if (seq !== capaSeq || !img) return;
+                img.removeAttribute('crossorigin');
+                delete img.dataset.capaFallback;
+                if (img.getAttribute('src') !== final) img.src = final;
+                const blur = document.getElementById('blur-bg');
+                if (blur) blur.style.backgroundImage = "url('" + final + "')";
+                if (aoAplicar) aoAplicar(final);
+            };
+            if (/logo\.png$/i.test(destino.split(/[?#]/)[0])) { aplicar('logo.png'); return; }
+            const sonda = new Image();
+            let resolvido = false;
+            const timer = setTimeout(() => { if (!resolvido) { resolvido = true; aplicar('logo.png'); } }, 8000);
+            sonda.onload = () => { if (resolvido) return; resolvido = true; clearTimeout(timer); aplicar(destino); };
+            sonda.onerror = () => {
+                if (resolvido) return; resolvido = true; clearTimeout(timer);
+                // Mantém a capa boa que já está na tela; só cai pra logo
+                // se a atual também estiver quebrada/sem capa.
+                const atual = img ? (img.getAttribute('src') || '') : '';
+                if (atual && !/logo\.png/i.test(atual) && img.complete && img.naturalWidth > 0) {
+                    if (seq === capaSeq && aoAplicar) aoAplicar(atual);
+                } else aplicar('logo.png');
+            };
+            sonda.src = destino;
+        }
+
         function urlAbsolutaMedia(src) {
             try { return new URL(src, window.location.href).href; }
             catch (e) { return src; }
@@ -1179,6 +1216,11 @@
             document.querySelectorAll('.bar').forEach(b => {
                 b.style.animation = tocando ? 'equalizer 1s infinite ease-in-out' : 'none';
             });
+            const barraPlayer = document.querySelector('.player-bar');
+            if (barraPlayer) barraPlayer.classList.toggle('tocando', !!tocando);
+            // Barras animam porque está tocando — nunca dependem de
+            // metadado/capa/clipe terem carregado.
+            if (tocando && dentroDoSite) startSimulatedVisualizer();
         }
 
         function tocarRadio(opcoes) {
@@ -2892,27 +2934,25 @@
             fetch(urlGoogle + "?action=getConfig&_=" + Date.now()).then(r => r.json()).then(data => {
                 atualizarLiveTop(data);
                 if (data.tv && !extrairIdYoutubeLive(data.tv) && !validarLinkTiktokLive(data.tv)) {
-                    let capaImg = document.getElementById('capa-album-tv');
-                    let bgBlur = document.getElementById('blur-bg');
-                    if(capaImg.src !== data.tv) {
-                        capaImg.src = data.tv;
-                        capaImg.crossOrigin = "Anonymous"; 
-                        capaImg.onload = function() {
-                            if (modoLeve || !colorThief) return;
-                            try {
-                                const cor = colorThief.getColor(capaImg);
-                                const rgb = `rgb(${cor[0]}, ${cor[1]}, ${cor[2]})`;
-                                document.documentElement.style.setProperty('--magenta', rgb);
-                            } catch(e) { console.log("Erro cor", e); }
-                        };
-                        if(bgBlur) bgBlur.style.backgroundImage = `url('${data.tv}')`;
-                    }
-                    // A capa que o robô gravou também vai pro carro,
-                    // principalmente se a busca do iTunes falhar. Não
-                    // troca uma capa boa pela imagem padrão da rádio.
-                    if (dentroDoSite && mediaTituloAtual !== "Rádio Top Itatiba — Ao vivo" &&
-                        !/top1\.jpg|logo\.png/i.test(data.tv)) {
-                        atualizarMediaSession(mediaTituloAtual, data.tv);
+                    // Capa do robô/planilha só entra depois de carregar
+                    // (definirCapaSegura): URL quebrada não vira quadro
+                    // preto, e capa genérica não sobrescreve capa boa da
+                    // música que já está tocando.
+                    const ehGenerica = /top1\.jpg|logo\.png/i.test(data.tv);
+                    if (!(ehGenerica && ultimaMusicaBuscada)) {
+                        definirCapaSegura(data.tv, (aplicada) => {
+                            const capaImg = document.getElementById('capa-album-tv');
+                            if (!modoLeve && colorThief && capaImg) {
+                                try {
+                                    const cor = colorThief.getColor(capaImg);
+                                    document.documentElement.style.setProperty('--magenta', `rgb(${cor[0]}, ${cor[1]}, ${cor[2]})`);
+                                } catch(e) { /* capa sem CORS: sem cor, sem quebrar */ }
+                            }
+                            if (dentroDoSite && mediaTituloAtual !== "Rádio Top Itatiba — Ao vivo" &&
+                                !/top1\.jpg|logo\.png/i.test(aplicada)) {
+                                atualizarMediaSession(mediaTituloAtual, aplicada);
+                            }
+                        });
                     }
                 }
                 if (data.botao) document.getElementById('link-studio').href = data.botao;
@@ -3457,7 +3497,7 @@
                 if (!canvas.width) return;
                 const w = canvas.width, h = canvas.height;
                 ctx.clearRect(0, 0, w, h);
-                if (!isPlaying || audio.paused) return;
+                if (audio.paused || audio.ended) return; // tocando = barras mexendo, sem depender de flag/metadado
 
                 const bars = Math.max(28, Math.min(ehCelular ? 44 : 90, Math.floor(w / 28)));
                 if (alturas.length !== bars) alturas = new Array(bars).fill(0.1);
@@ -3498,6 +3538,11 @@
         // (entrar, restaurar sessão ou apertar o play depois do bloqueio
         // de autoplay, comum no PC).
         audio.addEventListener('playing', startSimulatedVisualizer);
+        // Vigia do visualizador: se o rAF morrer (troca de modo, volta do
+        // 2º plano) e a rádio estiver tocando, religa sozinho.
+        setInterval(() => {
+            if (dentroDoSite && !modoLeve && !audio.paused && !visualizerAtivo) startSimulatedVisualizer();
+        }, 2000);
 
         function iniciarSite(opcoes) {
             opcoes = opcoes || {};
@@ -3518,6 +3563,10 @@
             registrarControlesMediaSession();
             atualizarMediaSession(mediaTituloAtual, mediaCapaAtual, true);
             if (querTocando) fadeInAudio();
+            // Música/capa/ouvintes buscam já na entrada, não só depois do
+            // play: quem entra vê a faixa, não o genérico esperando.
+            atualizarMetadados();
+            if (!metadadosInterval) metadadosInterval = setInterval(() => { if (!pularNoLeve('metadados', 2)) atualizarMetadados(); }, 30000);
             else {
                 audio.volume = volumeDesejado;
                 sincronizarInterfacePlayer(false);
@@ -3884,6 +3933,8 @@
 
         let ouvintesJaMostrou = false;
         let metadadosRetry = null;
+        let metadadosEmAndamento = false;
+        let metadadosFalhasSeguidas = 0;
 
         // Contador público: nunca baixo. Fica em torno de 120, variando
         // suavemente entre 112 e 138 ao longo do tempo (ondas lentas,
@@ -3907,7 +3958,16 @@
             return Math.max(ouvintesPublicoAtual, realComFolga);
         }
 
+        function agendarRetryMetadados() {
+            if (metadadosRetry || !dentroDoSite) return;
+            // Genérico/sem música não espera o ciclo de 30s: tenta de novo
+            // rápido (6s, 10s, 15s...) até a faixa aparecer.
+            const espera = Math.min(15000, 6000 + metadadosFalhasSeguidas * 4000);
+            metadadosRetry = setTimeout(() => { metadadosRetry = null; if (dentroDoSite) atualizarMetadados(); }, espera);
+        }
         function atualizarMetadados() {
+            if (metadadosEmAndamento) return;
+            metadadosEmAndamento = true;
             mediaUltimaAtualizacao = Date.now();
             const aplicar = (nomeMusica, ouvintes) => {
                 if (!dentroDoSite) return;
@@ -3917,13 +3977,18 @@
                 if (!nomeMusica || nomeMusica.includes("<") || nomeMusica.includes("Error")) nomeMusica = "Rádio Top Itatiba — Ao vivo";
                 document.getElementById('nome-musica').innerText = nomeMusica;
                 if (nomeMusica === "Rádio Top Itatiba — Ao vivo") {
-                    // Sem música identificada: carro volta pra logo (não
-                    // fica com capa/título da música anterior) e a próxima
-                    // música de verdade dispara a busca de capa de novo.
-                    ultimaMusicaBuscada = "";
-                    atualizarMediaSession(nomeMusica, "logo.png");
-                    return;
+                    // Sem música identificada: não apaga uma música boa que
+                    // já estava na tela por uma falha passageira; só volta
+                    // pra logo se ainda não tínhamos faixa nenhuma.
+                    if (!ultimaMusicaBuscada) {
+                        atualizarMediaSession(nomeMusica, "logo.png");
+                        definirCapaSegura('logo.png');
+                    } else {
+                        document.getElementById('nome-musica').innerText = ultimaMusicaBuscada;
+                    }
+                    return false;
                 }
+                metadadosFalhasSeguidas = 0;
                 document.title = "🎵 " + nomeMusica + " | Rádio Top Itatiba";
                 const ehNaoMusical = /vinheta|comercial|hora certa|radio top|top itatiba|intervalo|propaganda/i.test(nomeMusica);
                 if (nomeMusica !== ultimaMusicaBuscada) {
@@ -3941,13 +4006,14 @@
                         // pode sobrescrever capa/título da música atual.
                         if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
                         let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i, '600x600bb'):'logo.png';
-                        document.getElementById('capa-album-tv').src=capa;
-                        document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
-                        atualizarMediaSession(nomeMusica, ehNaoMusical ? "logo.png" : capa);
-                        enviarNotificacaoNativa(nomeMusica,capa);
+                        definirCapaSegura(capa, (aplicada) => {
+                            if (nomeMusica !== ultimaMusicaBuscada) return;
+                            atualizarMediaSession(nomeMusica, ehNaoMusical ? "logo.png" : aplicada);
+                            enviarNotificacaoNativa(nomeMusica, aplicada);
+                        });
                     }).catch(()=>{
                         if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
-                        document.getElementById('capa-album-tv').src='logo.png';
+                        definirCapaSegura('logo.png');
                         atualizarMediaSession(nomeMusica, "logo.png", true);
                         enviarNotificacaoNativa(nomeMusica,'logo.png');
                     });
@@ -3957,6 +4023,7 @@
                     atualizarMediaSession(nomeMusica, mediaCapaAtual);
                     atualizarEstadoMediaSession();
                 }
+                return true;
             };
             // Fontes em ordem: JSONP direto do Shoutcast (sem CORS, rápido),
             // proxy corsproxy.link, 7.html via allorigins e, por último, só a música.
@@ -3964,43 +4031,49 @@
                 const cb = '__topStats' + Date.now() + Math.floor(Math.random() * 1e6);
                 const script = document.createElement('script');
                 const limpar = () => { delete window[cb]; script.remove(); };
-                const timer = setTimeout(() => { limpar(); reject(new Error('timeout')); }, 8000);
+                const timer = setTimeout(() => { limpar(); reject(new Error('timeout')); }, 6000);
                 window[cb] = (dados) => { clearTimeout(timer); limpar(); resolve(dados); };
                 script.onerror = () => { clearTimeout(timer); limpar(); reject(new Error('jsonp')); };
                 script.src = 'https://server27.srvsh.com.br:6674/stats?sid=1&json=1&callback=' + cb + '&t=' + Date.now();
                 document.head.appendChild(script);
             });
+            const statsProxy = async () => {
+                const r = await fetchComTimeout('https://corsproxy.link/?url=' + encodeURIComponent('https://server27.srvsh.com.br:6674/stats?sid=1&json=1&t=' + Date.now()), 7000);
+                if (!r.ok) throw new Error('proxy');
+                return r.json();
+            };
+            const comMusica = (promessa) => promessa.then(dados => {
+                if (!dados || !(dados.songtitle || '').trim()) throw new Error('sem-musica');
+                return dados;
+            });
             (async () => {
+                let achou = false;
                 try {
-                    const dados = await statsJsonp();
-                    aplicar((dados.songtitle || '').trim(), dados.currentlisteners);
-                    return;
-                } catch (e) { /* tenta a próxima fonte */ }
-                try {
-                    const r = await fetchComTimeout('https://corsproxy.link/?url=' + encodeURIComponent('https://server27.srvsh.com.br:6674/stats?sid=1&json=1&t=' + Date.now()), 8000);
-                    if (!r.ok) throw new Error('proxy');
-                    const dados = await r.json();
-                    aplicar((dados.songtitle || '').trim(), dados.currentlisteners);
-                    return;
-                } catch (e) { /* tenta a próxima fonte */ }
-                try {
-                    const r = await fetchComTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/7.html?t=' + Date.now()), 12000);
-                    if (!r.ok) throw new Error('7html');
-                    const partes = (await r.text()).replace(/<[^>]*>/g, '').split(',');
-                    if (partes.length < 7) throw new Error('7html');
-                    aplicar(partes.slice(6).join(',').trim(), parseInt(partes[0], 10));
-                    return;
-                } catch (e) { /* tenta a próxima fonte */ }
-                try {
-                    const r = await fetchComTimeout('https://api.allorigins.win/get?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/currentsong?sid=1&t=' + Date.now()), 12000);
-                    const resp = await r.json();
-                    aplicar((resp.contents || '').trim(), null);
-                } catch (e) {
-                    aplicar('', null);
+                    // JSONP direto e proxy em paralelo: quem responder com
+                    // música primeiro ganha (antes era fila de até 40s).
+                    const dados = await Promise.any([comMusica(statsJsonp()), comMusica(statsProxy())]);
+                    achou = aplicar((dados.songtitle || '').trim(), dados.currentlisteners);
+                } catch (e) { /* tenta as reservas */ }
+                if (!achou) {
+                    try {
+                        const r = await fetchComTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/7.html?t=' + Date.now()), 9000);
+                        if (!r.ok) throw new Error('7html');
+                        const partes = (await r.text()).replace(/<[^>]*>/g, '').split(',');
+                        if (partes.length < 7) throw new Error('7html');
+                        achou = aplicar(partes.slice(6).join(',').trim(), parseInt(partes[0], 10));
+                    } catch (e) { /* última reserva */ }
                 }
-                if (!ouvintesJaMostrou && dentroDoSite && !metadadosRetry) {
-                    metadadosRetry = setTimeout(() => { metadadosRetry = null; if (dentroDoSite) atualizarMetadados(); }, 12000);
+                if (!achou) {
+                    try {
+                        const r = await fetchComTimeout('https://api.allorigins.win/get?url=' + encodeURIComponent('http://server27.srvsh.com.br:6674/currentsong?sid=1&t=' + Date.now()), 9000);
+                        const resp = await r.json();
+                        achou = aplicar((resp.contents || '').trim(), null);
+                    } catch (e) {
+                        achou = aplicar('', null);
+                    }
                 }
+                metadadosEmAndamento = false;
+                if (!achou) { metadadosFalhasSeguidas++; agendarRetryMetadados(); }
             })();
         }
 
