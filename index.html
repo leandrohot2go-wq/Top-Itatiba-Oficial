@@ -980,7 +980,7 @@
         function adiarVideoSemana() {
             const iframe = document.getElementById('iframe-video-semana');
             if (!iframe) return;
-            const src = iframe.getAttribute('src');
+            const src = iframe.getAttribute('src') || iframe.getAttribute('data-src');
             if (src) { iframe.dataset.srcAdiado = src; iframe.removeAttribute('src'); }
             if (!iframe.dataset.srcAdiado || videoSemanaObserver || !('IntersectionObserver' in window)) return;
             videoSemanaObserver = new IntersectionObserver(entradas => {
@@ -1426,7 +1426,14 @@
 
         // SW da rádio só nesta página (nunca no admin.html, que tem o
         // sw-admin.js próprio com escopo só do painel).
-        if ('serviceWorker' in navigator && !/admin\.html$/.test(location.pathname)) {
+        // TV antiga (webOS/Tizen/NetCast): sem service worker. O SW
+        // interceptando a navegacao derrubava a pagina na TV; nela o
+        // site carrega direto da rede. Se ja houver SW registrado na
+        // TV, desregistra pra destravar.
+        var ehTV = /SmartTV|webOS|Tizen|NetCast|HbbTV|BRAVIA|CrKey/i.test(navigator.userAgent || '');
+        if ('serviceWorker' in navigator && ehTV) {
+            navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.unregister())).catch(()=>{});
+        } else if ('serviceWorker' in navigator && !/admin\.html$/.test(location.pathname)) {
             navigator.serviceWorker.register('sw.js', { scope: 'index.html', updateViaCache: 'none' }).then(reg => { reg.update(); console.log("Service Worker Registado!"); }).catch(()=>{});
         }
 

@@ -1,4 +1,6 @@
-// Rádio Top Itatiba — Service Worker v15
+// Rádio Top Itatiba — Service Worker v16
+// v16: fallback seguro pra TV antiga: navegacao nunca resolve vazia
+// (cache limpo + rede falhando virava 'pagina nao disponivel' na TV).
 // v14: metadados com retry rapido e fontes em paralelo, capa validada (sem quadro preto), visualizador independente de metadado.
 // v13: modo leve não derruba mais celular capaz (clipe/animações de volta).
 // v9: ícones de notificação próprios (badge nota/sino + icon-aviso)
@@ -15,7 +17,7 @@
 // v3: atualização silenciosa — o SW novo NÃO toma a página aberta nem
 // força reload (sem clients.claim); ele assume na próxima abertura
 // natural do app, pra não "abrir de novo" na cara do ouvinte.
-const cacheName = 'top-itatiba-v15';
+const cacheName = 'top-itatiba-v16';
 
 const staticAssets = [
   './top1.jpg',
@@ -57,16 +59,24 @@ self.addEventListener('fetch', event => {
   const isHTML = req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
 
   if (isHTML) {
-    // Network-first de verdade: ignora o cache HTTP (GitHub Pages manda
-    // max-age=600, que segurava a versão velha no celular por até 10 min).
+    // Network-first. NUNCA resolver vazio: em TV antiga, cache limpo +
+    // rede falhando com respondWith(undefined) vira 'pagina nao
+    // disponivel'. Sem cache e sem rede, devolve pagina simples com
+    // botao de tentar de novo.
     event.respondWith(
-      fetch(req, { cache: 'no-cache' })
+      fetch(req)
         .then(res => {
           const copia = res.clone();
           caches.open(cacheName).then(cache => cache.put(req, copia)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then(cached => cached || new Response(
+          '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Radio Top Itatiba</title>' +
+          '<body style="font-family:sans-serif;text-align:center;padding:40px">' +
+          '<h1>Radio Top Itatiba FM 91.5</h1><p>A conexao falhou. Tente de novo.</p>' +
+          '<p><a href="./index.html">Abrir o site</a></p></body></html>',
+          { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        )))
     );
     return;
   }
@@ -81,7 +91,7 @@ self.addEventListener('fetch', event => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then(cached => cached || new Response('', { status: 504 })))
   );
 });
 
