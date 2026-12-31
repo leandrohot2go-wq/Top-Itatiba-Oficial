@@ -693,7 +693,7 @@
 
     <div class="palco-unico" id="palco-unico">
         <canvas id="cidade-clima-canvas" aria-hidden="true"></canvas>
-        <div class="banner-container" id="banner-topo"><img src="banner.jpg" alt="Rádio Top Itatiba FM 91.5"></div>
+        <div class="banner-container" id="banner-topo"><img src="banner.jpg" fetchpriority="high" decoding="async" alt="Rádio Top Itatiba FM 91.5"></div>
 
         <div class="palco-clipe" id="palco-clipe">
             <div class="palco-clipe-conteudo">
@@ -841,7 +841,7 @@
 
         <div id="video"></div>
         <h2 class="section-title" id="titulo-video-semana">📺 VÍDEO DA SEMANA</h2>
-        <div class="video-container"><iframe id="iframe-video-semana" src="https://www.youtube.com/embed/aaLYhwadeE0" loading="lazy" allowfullscreen></iframe></div>
+        <div class="video-container"><iframe id="iframe-video-semana" data-src="https://www.youtube.com/embed/aaLYhwadeE0" loading="lazy" allowfullscreen></iframe></div>
 
         <h2 class="section-title">🏆 TOP 5 - AS MAIS PEDIDAS</h2>
         <div id="ranking-container" class="ranking-box"></div>
@@ -849,41 +849,41 @@
         <h2 class="section-title">✨ DESTAQUES DA TOP</h2>
         <div class="grid-cards">
             <div class="card" onclick="abrirModal('getEnquete', 'BATALHA TOP')">
-                <img src="batalha.jpg"> 
+                <img src="batalha.jpg" loading="lazy" decoding="async"> 
                 <h3>Batalha Top</h3>
                 <span class="btn-neon">VOTAR AGORA</span>
             </div>
             
             <div class="card" onclick="abrirModal('getCinema', 'CINE MULTIPLEX 🍿')">
-                <img src="cinema.jpg">
+                <img src="cinema.jpg" loading="lazy" decoding="async">
                 <h3>Cinema</h3>
                 <span class="btn-neon">EM CARTAZ</span>
             </div>
 
             <div class="card" onclick="abrirModal('getOnibus', 'TEM ÔNIBUS? 🚌')">
-                <img src="logo onibus.jpg">
+                <img src="logo onibus.jpg" loading="lazy" decoding="async">
                 <h3>Horários</h3>
                 <span class="btn-neon">VER PRÓXIMO</span>
             </div>
 
             <div class="card" onclick="abrirModal('getHoroscopo', 'HORÓSCOPO DO DIA 🔮')">
-                <img src="horoscopo.jpg">
+                <img src="horoscopo.jpg" loading="lazy" decoding="async">
                 <h3>Horóscopo</h3>
                 <span class="btn-neon">PREVISÃO</span>
             </div>
 
             <div class="card" onclick="abrirModal('getTopHits', 'TOP HITS')">
-                <img src="tophits.jpg">
+                <img src="tophits.jpg" loading="lazy" decoding="async">
                 <h3>Top Hits</h3>
                 <span class="btn-neon">VER LISTA</span>
             </div>
             <div class="card" onclick="abrirModal('getEquipe', 'NOSSA EQUIPE')">
-                <img src="nossa equipe.jpg">
+                <img src="nossa equipe.jpg" loading="lazy" decoding="async">
                 <h3>Nossa Equipe</h3>
                 <span class="btn-neon">LOCUTORES</span>
             </div>
             <div class="card" onclick="abrirModal('getPromocoes', 'PROMOÇÕES TOP')">
-                <img src="promocoes_top.jpg">
+                <img src="promocoes_top.jpg" loading="lazy" decoding="async">
                 <h3>Promoções</h3>
                 <span class="btn-neon">PARTICIPAR</span>
             </div>
@@ -901,7 +901,7 @@
         <p id="segredo-rodape" style="color: var(--dourado); font-weight: bold; margin-bottom: 20px; cursor: pointer; user-select: none;">91.5 FM - RADIO TOP ITATIBA</p>
         <a href="https://www.instagram.com/radiotopitatiba" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/3955/3955024.png" class="social-icon"></a>
         <a href="https://www.facebook.com/radiotopitatiba" target="_blank"><img src="https://cdn-icons-png.flaticon.com/512/5968/5968764.png" class="social-icon"></a>
-        <a href="https://www.amazon.com.br/dp/B0C3814C66/" target="_blank"><img src="logo-Alexa.jpg" class="social-icon alexa-icon" title="Ouça na Alexa"></a>
+        <a href="https://www.amazon.com.br/dp/B0C3814C66/" target="_blank"><img src="logo-Alexa.jpg" loading="lazy" decoding="async" class="social-icon alexa-icon" title="Ouça na Alexa"></a>
         
         <div style="margin-top: 25px; color: white; font-size: 15px;">
             🎧 Ouça <strong>Radio Top Itatiba</strong> também no <a href="https://ouvirradioonline.com.br/parceiros_track.php?r=75754" target="_blank" rel="noopener" style="color: var(--dourado); font-weight: bold; text-decoration: none; border-bottom: 2px solid var(--dourado);">OuvirRadioOnline</a>
