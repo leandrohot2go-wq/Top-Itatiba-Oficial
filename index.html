@@ -78,7 +78,7 @@
             var memoria = navigator.deviceMemory || 0; // GB aproximados (Chrome/Android)
             if (memoria && memoria <= 1) { pontos += 3; motivos.push('memória ~' + memoria + 'GB'); }
             else if (memoria && memoria <= 2) { pontos += 2; motivos.push('memória ~' + memoria + 'GB'); }
-            else if (memoria && memoria <= 4) { pontos += 1; motivos.push('memória ~' + memoria + 'GB'); }
+            // Memória ~4GB é comum em celular capaz: não conta ponto.
             // Aparelho antigo pelo sistema (Android/iOS velho = hardware velho).
             var ua = navigator.userAgent || '';
             var android = ua.match(/Android (\d+)/);
@@ -95,12 +95,9 @@
             }
             // Celular/tablet de toque: o completo pesa mais (clipe +
             // cidade + visualizador + blur), então a régua é mais sensível.
-            try {
-                var toque = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-                var telaPequena = Math.min(screen.width || 9999, screen.height || 9999) <= 820;
-                if (toque && telaPequena) { pontos += 1; motivos.push('celular'); }
-            } catch (e) {}
-            if (pontos >= 3) aparelhoFraco = true;
+            // Ser celular, sozinho, NÃO é aparelho fraco: celular capaz
+            // roda completo (clipe + animações). Só sinais fortes somam.
+            if (pontos >= 4) aparelhoFraco = true;
             // Rede: economia de dados e conexão lenta (clipe pesa muito).
             var rede = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
             if (rede) {
@@ -116,15 +113,21 @@
             var reduzMovimento = false;
             try { reduzMovimento = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
             if (reduzMovimento) motivos.push('menos movimento no sistema');
-            // Se já engasgou numa visita recente, já abre leve (vale 7 dias).
+            // Se engasgou de verdade há pouco, abre leve por no máximo
+            // 2 horas (antes eram 7 dias: o celular capaz ficava sem
+            // clipe e sem animações a semana inteira — foi o que o
+            // Leandro viu em 31/12). A chave antiga v1 é apagada aqui.
             var engasgouAntes = false;
             try {
-                var salvo = JSON.parse(localStorage.getItem('top-itatiba-modo-leve-v1') || 'null');
-                if (salvo && salvo.quando && (Date.now() - salvo.quando) < 7 * 24 * 60 * 60 * 1000) engasgouAntes = true;
+                localStorage.removeItem('top-itatiba-modo-leve-v1');
+                var salvo = JSON.parse(localStorage.getItem('top-itatiba-modo-leve-v2') || 'null');
+                if (salvo && salvo.quando && (Date.now() - salvo.quando) < 2 * 60 * 60 * 1000) engasgouAntes = true;
             } catch (e) {}
             if (engasgouAntes) motivos.push('engasgou em visita recente');
-            var leve = aparelhoFraco || redeFraca || reduzMovimento || engasgouAntes || pontos >= 3;
-            var origem = engasgouAntes ? 'fps' : (aparelhoFraco || pontos >= 3 ? 'aparelho' : (redeFraca ? 'rede' : (reduzMovimento ? 'movimento' : '')));
+            // Menos movimento no sistema tira as animações (CSS/cidade),
+            // mas não o clipe: clipe é conteúdo, não enfeite.
+            var leve = aparelhoFraco || redeFraca || engasgouAntes;
+            var origem = engasgouAntes ? 'fps' : (aparelhoFraco ? 'aparelho' : (redeFraca ? 'rede' : ''));
             return { leve: leve, origem: origem, motivos: motivos, pontos: pontos, redeFraca: redeFraca, aparelhoFraco: aparelhoFraco };
         };
         window.__topDesempenho = window.__topAvaliarDesempenho();
@@ -279,9 +282,13 @@
         .video-embed { position: relative; padding-bottom: 100%; height: 0; overflow: hidden; background: #000; border: 3px solid var(--magenta); box-shadow: 0 0 20px var(--magenta); border-radius: 15px; animation: video-glow 5s infinite alternate; transition: border-color 1s ease, box-shadow 1s ease; }
         @media (min-width: 768px) { .video-embed-container { max-width: 700px; } .video-embed { padding-bottom: 50%; } }
         .bg-blur-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; filter: blur(20px) brightness(0.6); z-index: 1; transition: background-image 0.5s ease; }
-        .capa-tv-img { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); height:90%; width:90%; object-fit:contain; z-index:2; border-radius:10px; }
+        .capa-tv-img { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); height:90%; width:90%; object-fit:contain; z-index:2; border-radius:10px; animation:capa-viva 14s ease-in-out infinite alternate; }
+        /* Sem clipe, a capa não fica morta: zoom lento (só transform). */
+        @keyframes capa-viva { from { transform:translate(-50%,-50%) scale(1); } to { transform:translate(-50%,-50%) scale(1.07); } }
+        @media (prefers-reduced-motion: reduce) { .capa-tv-img { animation:none; } }
         .clipe-tv-iframe { position:absolute; top:0; left:0; width:100%; height:100%; border:0; z-index:3; display:block; opacity:0; visibility:hidden; pointer-events:none; background:#000; transition:opacity .6s ease; }
         .clipe-tv-iframe.ativo { opacity:1; visibility:visible; }
+        @keyframes video-borda { 0% { border-color: var(--magenta); } 33% { border-color: var(--roxo-neon); } 66% { border-color: var(--dourado); } 100% { border-color: var(--verde-whatsapp); } }
         @keyframes video-glow { 0% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } 25% { box-shadow: 0 0 20px var(--roxo-neon); border-color: var(--roxo-neon); } 50% { box-shadow: 0 0 20px var(--dourado); border-color: var(--dourado); } 75% { box-shadow: 0 0 20px var(--verde-whatsapp); border-color: var(--verde-whatsapp); } 100% { box-shadow: 0 0 20px var(--magenta); border-color: var(--magenta); } }
 
         .video-container { position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; max-width: 100%; background: #000; border-radius: 15px; border: 2px solid #333; }
@@ -561,9 +568,7 @@
         html.modo-leve .noticias-ticker { box-shadow: 0 4px 14px rgba(0,0,0,.5); }
         html.modo-leve .cidade-clima-card { box-shadow: 0 6px 18px rgba(0,0,0,.45); }
         html.modo-leve .btn-player-modern, html.modo-leve .album-cover { box-shadow: 0 0 10px rgba(176,26,122,.5); }
-        html.modo-leve .bar { animation: none !important; }
-        html.modo-leve .bar:nth-child(1) { height: 14px; } html.modo-leve .bar:nth-child(2) { height: 22px; }
-        html.modo-leve .bar:nth-child(3) { height: 17px; } html.modo-leve .bar:nth-child(4) { height: 25px; }
+        /* Barrinhas do som animam até no leve: são 4 elementos baratos. */
         html.modo-leve .carousel-container { overflow-x: auto; }
         html.modo-leve .ticker-content { will-change: auto; }
 
@@ -574,9 +579,12 @@
         @media (max-width: 820px) {
             nav, .cidade-clima-card, .glass-controls, .splash-info, .aviso-ios, .modal-overlay {
                 backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-            nav { animation: none; }
-            .noticias-ticker { animation: none; }
-            .video-embed, .painel-tempo-real, .no-ar-indicator { animation: none; }
+            /* Animações baratas (transform/opacidade/borda) ficam no
+               celular capaz; só blur e sombra animada saem. */
+            nav { animation: nav-linha-neon 4.5s linear infinite; }
+            .video-embed { animation: video-borda 5s infinite alternate; }
+            .no-ar-indicator { animation: broadcast-pulse 3s infinite alternate ease-in-out; }
+            .painel-tempo-real { animation: animacaoCores 5s infinite ease-in-out; }
             .glass-controls::before { filter: none; animation: none; }
             .bg-blur-layer { filter: brightness(0.55); }
             .splash-logo { animation: none; }
@@ -1015,10 +1023,11 @@
                 conferir();
             }).catch(() => {});
         })();
-        // Vigia de engasgo: mede os frames em janelas curtas. Se o aparelho
-        // não sustenta ~38fps (ou muitos frames longos) em duas janelas
-        // seguidas, cai pro leve. Antes era 24fps e o celular travava
-        // a ~30fps sem o vigia perceber.
+        // Vigia de engasgo: só derruba pro leve se o aparelho estiver
+        // realmente travando (<24fps ou muitos frames longos) em três
+        // janelas seguidas. A régua antiga (38fps, 2 janelas) derrubava
+        // celular capaz com o clipe carregando e ele ficava 7 dias sem
+        // clipe/animações.
         (function vigiarEngasgo() {
             // No PC o vigia não derruba os efeitos: aba pesada/muitas abas
             // abertas faziam o fps cair e o site perdia clipe e batida
@@ -1034,14 +1043,14 @@
                     frames++;
                     if (delta > 50) longos++;
                 }
-                if (agora - inicioJanela >= 3000) {
+                if (agora - inicioJanela >= 4000) {
                     const segundos = (agora - inicioJanela) / 1000;
                     const fps = frames / segundos;
-                    const ruim = frames > 30 && (fps < 38 || (longos / frames) > 0.25);
+                    const ruim = frames > 30 && (fps < 24 || (longos / frames) > 0.4);
                     janelasRuins = ruim ? janelasRuins + 1 : 0;
                     inicioJanela = 0; frames = 0; longos = 0;
-                    if (janelasRuins >= 2) {
-                        try { localStorage.setItem('top-itatiba-modo-leve-v1', JSON.stringify({ quando: Date.now(), motivo: 'fps' })); } catch (e) {}
+                    if (janelasRuins >= 3) {
+                        try { localStorage.setItem('top-itatiba-modo-leve-v2', JSON.stringify({ quando: Date.now(), motivo: 'fps' })); } catch (e) {}
                         aplicarModoLeve(true, 'fps');
                         medindo = false;
                         return;
@@ -1058,7 +1067,7 @@
                 requestAnimationFrame(medir);
             }
             // Espera a página assentar (carga inicial sempre dá umas travadas).
-            setTimeout(comecar, 4000);
+            setTimeout(comecar, 12000); // clipe/cidade assentam primeiro
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && !modoLeve) setTimeout(comecar, 3000);
             });
@@ -1168,7 +1177,7 @@
             if (iconPause) iconPause.style.display = tocando ? 'block' : 'none';
             if (btn) btn.classList.toggle('playing-pulse', !!tocando);
             document.querySelectorAll('.bar').forEach(b => {
-                b.style.animation = (tocando && !modoLeve) ? 'equalizer 1s infinite ease-in-out' : 'none';
+                b.style.animation = tocando ? 'equalizer 1s infinite ease-in-out' : 'none';
             });
         }
 
@@ -3931,7 +3940,7 @@
                         // Resposta atrasada de música que já trocou não
                         // pode sobrescrever capa/título da música atual.
                         if (!dentroDoSite || nomeMusica !== ultimaMusicaBuscada) return;
-                        let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i, modoLeve ? '256x256bb' : '512x512bb'):'logo.png';
+                        let capa=(d.results&&d.results.length&&d.results[0].artworkUrl100)?d.results[0].artworkUrl100.replace(/\d+x\d+bb/i, '600x600bb'):'logo.png';
                         document.getElementById('capa-album-tv').src=capa;
                         document.getElementById('blur-bg').style.backgroundImage=`url('${capa}')`;
                         atualizarMediaSession(nomeMusica, ehNaoMusical ? "logo.png" : capa);
